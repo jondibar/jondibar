@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>videoreels</id>
+    <name>Video Reels</name>
+    <summary>Swipe through the videos of a folder like reels</summary>
+    <description><![CDATA[Video Reels shows all videos of a folder you choose (including subfolders) as a vertical, full-screen feed.
+
+* Swipe up/down (touch or mouse), use the mouse wheel or the arrow keys
+* Neighbouring videos are preloaded, so switching is nearly instant
+* Shuffle mode
+* Autoplay, loop and sound toggle
+
+Videos are streamed through WebDAV with HTTP range support, so seeking works and nothing is copied.]]></description>
+    <version>1.0.0</version>
+    <licence>agpl</licence>
+    <author>jondibar</author>
+    <namespace>VideoReels</namespace>
+    <category>multimedia</category>
+    <dependencies>
+        <php min-version="8.2"/>
+        <nextcloud min-version="32" max-version="34"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>Reels</name>
+            <route>videoreels.page.index</route>
+            <icon>app.svg</icon>
+            <type>link</type>
+        </navigation>
+    </navigations>
+</info>
