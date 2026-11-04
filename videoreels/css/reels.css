@@ -324,3 +324,13 @@
 		right: 16px;
 	}
 }
+
+.vr-btn.vr-btn-quality {
+	width: auto;
+	min-width: 44px;
+	padding: 0 12px;
+	border-radius: 22px;
+	font-size: 13px;
+	font-weight: bold;
+	letter-spacing: .5px;
+}

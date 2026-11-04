@@ -10,9 +10,10 @@
 * Neighbouring videos are preloaded, so switching is nearly instant
 * Shuffle mode
 * Autoplay, loop and sound toggle
+* Optional small SD versions (720p, created with ffmpeg in the background) for mobile data
 
 Videos are streamed through WebDAV with HTTP range support, so seeking works and nothing is copied.]]></description>
-    <version>1.0.0</version>
+    <version>1.1.0</version>
     <licence>agpl</licence>
     <author>jondibar</author>
     <namespace>VideoReels</namespace>
@@ -21,6 +22,12 @@ Videos are streamed through WebDAV with HTTP range support, so seeking works and
         <php min-version="8.2"/>
         <nextcloud min-version="32" max-version="34"/>
     </dependencies>
+    <background-jobs>
+        <job>OCA\VideoReels\BackgroundJob\TranscodeJob</job>
+    </background-jobs>
+    <commands>
+        <command>OCA\VideoReels\Command\Transcode</command>
+    </commands>
     <navigations>
         <navigation>
             <name>Reels</name>

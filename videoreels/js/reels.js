@@ -4,7 +4,10 @@
  *
  * Latency strategy:
  *  - a small pool of <video> elements is kept around the current position
- *    (prev, current, next, next+1); neighbours are preloaded with preload="auto"
+ *    (prev, current, next, next+1)
+ *  - the current video always loads first; neighbours get their source only once
+ *    the current one can play, so they do not steal bandwidth on slow connections
+ *  - optional SD mode uses small 720p versions created on the server (ffmpeg)
  *  - elements are matched by file path, so re-ordering (shuffle, list refresh)
  *    never reloads the video that is currently playing
  *  - play() is called immediately on navigation, not after the slide animation
@@ -124,6 +127,8 @@
 		pos: 0, // virtual, unbounded position; item = order[mod(pos, n)]
 		shuffle: storageGet('shuffle') ?? !!config.shuffle,
 		muted: storageGet('muted') ?? false, // user's explicit choice
+		quality: storageGet('quality') === 'sd' ? 'sd' : 'hd',
+		mobile: storageGet('mobile') || { available: false, ready: 0, total: 0 }, // server side SD versions
 		autoMuted: false, // forced by browser autoplay policy
 		paused: false,
 		slides: [], // pool of slide objects
@@ -144,7 +149,9 @@
 	const btnMute = iconButton('volume', 'Ton an/aus (M)')
 	const btnFull = iconButton('fullscreen', 'Vollbild (F)')
 	const btnSettings = iconButton('settings', 'Ordner wählen')
-	topBar.append(btnShuffle, btnMute, btnFull, btnSettings)
+	const btnQuality = el('button', 'vr-btn vr-btn-quality', 'HD')
+	btnQuality.type = 'button'
+	topBar.append(btnQuality, btnShuffle, btnMute, btnFull, btnSettings)
 
 	const sideNav = el('div', 'vr-side')
 	const btnPrev = iconButton('up', 'Vorheriges Video (↑)')
@@ -187,13 +194,24 @@
 		node.append(video, spinner, error)
 		stage.append(node)
 
-		const slide = { node, video, spinner, error, path: null, vpos: null }
+		// url: wanted source, loaded: whether it was handed to the <video> yet
+		const slide = { node, video, spinner, error, path: null, vpos: null, url: null, loaded: false, item: null }
 
 		video.addEventListener('waiting', () => { if (isCurrent(slide)) spinner.hidden = false })
 		video.addEventListener('playing', () => { spinner.hidden = true })
-		video.addEventListener('canplay', () => { spinner.hidden = true })
+		video.addEventListener('canplay', () => {
+			spinner.hidden = true
+			if (isCurrent(slide)) scheduleNeighbors(0)
+		})
 		video.addEventListener('error', () => {
-			if (!slide.path) return
+			if (!slide.path || !slide.loaded) return
+			if (slide.item && isMobileUrl(slide.url)) {
+				// SD version missing (e.g. just cleaned up) -> fall back to the original
+				slide.item.mobile = null
+				loadSlide(slide, urlFor(slide.item))
+				if (isCurrent(slide)) playCurrent()
+				return
+			}
 			spinner.hidden = true
 			error.hidden = false
 			error.textContent = 'Video kann nicht abgespielt werden (Format vom Browser nicht unterstützt?)'
@@ -213,28 +231,96 @@
 		return n ? state.items[state.order[mod(vpos, n)]] : null
 	}
 
+	function useSd(item) {
+		return state.quality === 'sd' && item.mobile === 'ready'
+	}
+
+	function isMobileUrl(url) {
+		return !!url && url.indexOf(config.apiBase + '/mobile/') === 0
+	}
+
 	function urlFor(item) {
+		const v = '?v=' + encodeURIComponent(item.etag || '')
+		if (useSd(item)) return config.apiBase + '/mobile/' + item.id + v
 		const encoded = item.path.split('/').map(encodeURIComponent).join('/')
 		// etag as cache buster so changed files are not served stale
-		return config.davBase + encoded + '?v=' + encodeURIComponent(item.etag || '')
+		return config.davBase + encoded + v
+	}
+
+	/** Hand the source to the <video> element (starts the download). */
+	function loadSlide(slide, url) {
+		const v = slide.video
+		// keep the position when switching HD <-> SD of the same video
+		const keepTime = slide.loaded && slide.url !== url && isCurrent(slide) ? v.currentTime : 0
+		slide.url = url
+		slide.loaded = true
+		slide.error.hidden = true
+		v.src = url
+		if (keepTime > 0) {
+			v.addEventListener('loadedmetadata', () => {
+				try { v.currentTime = keepTime } catch (e) { /* ignore */ }
+			}, { once: true })
+		}
+	}
+
+	function unloadVideo(slide) {
+		slide.loaded = false
+		slide.video.pause()
+		if (slide.video.hasAttribute('src')) {
+			slide.video.removeAttribute('src')
+			slide.video.load() // abort pending download
+		}
 	}
 
 	function assignSlide(slide, vpos, item) {
 		slide.vpos = vpos
-		if (slide.path === item.path) return
+		slide.item = item
+		const url = urlFor(item)
+		if (slide.path === item.path && slide.url === url) {
+			// already loaded or waiting for its turn
+			if (!slide.loaded && vpos === state.pos) loadSlide(slide, url)
+			return
+		}
+		const sameVideo = slide.path === item.path
 		slide.path = item.path
-		slide.error.hidden = true
 		slide.spinner.hidden = true
-		slide.video.src = urlFor(item)
+		if (vpos === state.pos) {
+			loadSlide(slide, url) // current video: load immediately
+		} else {
+			if (!sameVideo) unloadVideo(slide)
+			slide.url = url
+			slide.loaded = false // neighbours: loaded by scheduleNeighbors()
+		}
 	}
 
 	function releaseSlide(slide) {
 		slide.vpos = null
 		slide.path = null
-		slide.video.pause()
-		slide.video.removeAttribute('src')
-		slide.video.load() // abort pending download
+		slide.url = null
+		slide.item = null
+		unloadVideo(slide)
 	}
+
+	/**
+	 * Load the neighbours once the current video can play (or after a timeout),
+	 * next video first.
+	 */
+	let neighbourTimer = null
+	function scheduleNeighbors(delay) {
+		clearTimeout(neighbourTimer)
+		const cur = currentSlide()
+		const ready = !cur || cur.video.readyState >= 3 || cur.error.hidden === false
+		neighbourTimer = setTimeout(loadNeighbors, ready ? delay : 2500)
+	}
+
+	function loadNeighbors() {
+		const pendingSlides = state.slides
+			.filter((s) => s.vpos !== null && s.url && !s.loaded)
+			.sort((a, b) => rank(a.vpos - state.pos) - rank(b.vpos - state.pos))
+		for (const s of pendingSlides) loadSlide(s, s.url)
+	}
+
+	function rank(off) { return off === 1 ? 0 : off === -1 ? 1 : 2 }
 
 	/** Make sure the slides for the visible window exist and are loaded. */
 	function syncSlides() {
@@ -276,9 +362,10 @@
 		for (const s of state.slides) {
 			if (s.vpos === null) continue
 			const off = s.vpos - state.pos
-			// everything in the window is buffered ahead for instant switching
-			s.video.preload = off >= -1 && off <= 2 ? 'auto' : 'metadata'
+			// buffer the current and the next video; for the others only the start
+			s.video.preload = off === 0 || off === 1 ? 'auto' : 'metadata'
 		}
+		scheduleNeighbors(150)
 	}
 
 	function layout(dragPx, animate) {
@@ -429,6 +516,22 @@
 		flashText(state.shuffle ? 'Zufall an' : 'Zufall aus')
 	}
 
+	function toggleQuality() {
+		if (!state.mobile.available && state.quality === 'hd') {
+			flashText('SD nicht verfügbar (ffmpeg fehlt auf dem Server)')
+			return
+		}
+		state.quality = state.quality === 'sd' ? 'hd' : 'sd'
+		storageSet('quality', state.quality)
+		syncSlides()
+		playCurrent()
+		updateInfo()
+		const m = state.mobile
+		flashText(state.quality === 'sd'
+			? 'SD' + (m.ready < m.total ? ' (' + m.ready + '/' + m.total + ' bereit)' : '')
+			: 'HD (Original)')
+	}
+
 	function rememberPosition() {
 		const cur = itemAt(state.pos)
 		if (cur && !state.shuffle) storageSet('last:' + state.folder, cur.path)
@@ -440,6 +543,11 @@
 		btnShuffle.classList.toggle('vr-active', state.shuffle)
 		btnShuffle.setAttribute('aria-pressed', String(state.shuffle))
 		btnMute.innerHTML = effectiveMuted() ? ICONS.muted : ICONS.volume
+		btnQuality.textContent = state.quality === 'sd' ? 'SD' : 'HD'
+		btnQuality.classList.toggle('vr-active', state.quality === 'sd')
+		btnQuality.title = state.quality === 'sd'
+			? 'Kleine Versionen für mobile Daten (Q) – ' + state.mobile.ready + '/' + state.mobile.total + ' bereit'
+			: 'Originalqualität (Q)'
 		const single = state.order.length < 2
 		btnPrev.disabled = single
 		btnNext.disabled = single
@@ -460,6 +568,7 @@
 		const date = new Date(item.mtime * 1000).toLocaleDateString()
 		infoMeta.textContent = (mod(state.pos, n) + 1) + ' / ' + n
 			+ (state.shuffle ? ' · Zufall' : '')
+			+ (state.quality === 'sd' ? (useSd(item) || item.mobile === 'original' ? ' · SD' : ' · HD (SD noch nicht bereit)') : '')
 			+ ' · ' + date
 			+ (dir ? ' · ' + dir : '')
 	}
@@ -595,7 +704,7 @@
 	function sameList(a, b) {
 		if (a.length !== b.length) return false
 		for (let i = 0; i < a.length; i++) {
-			if (a[i].path !== b[i].path || a[i].etag !== b[i].etag) return false
+			if (a[i].path !== b[i].path || a[i].etag !== b[i].etag || a[i].mobile !== b[i].mobile) return false
 		}
 		return true
 	}
@@ -638,6 +747,11 @@
 				showMessage('Videos konnten nicht geladen werden (HTTP ' + res.status + ').', true)
 			}
 			return
+		}
+		if (res.data.mobile) {
+			state.mobile = res.data.mobile
+			storageSet('mobile', state.mobile)
+			updateButtons()
 		}
 		const fresh = res.data.videos || []
 		storageSet(cacheKey, fresh)
@@ -724,6 +838,7 @@
 		case 'm': case 'M': toggleMute(); break
 		case 's': case 'S': toggleShuffle(); break
 		case 'f': case 'F': toggleFullscreen(); break
+		case 'q': case 'Q': toggleQuality(); break
 		default: handled = false
 		}
 		if (handled) {
@@ -740,6 +855,7 @@
 	btn(btnMute, toggleMute)
 	btn(btnFull, toggleFullscreen)
 	btn(btnSettings, openSettings)
+	btn(btnQuality, toggleQuality)
 	btn(btnPrev, () => go(-1))
 	btn(btnNext, () => go(1))
 
