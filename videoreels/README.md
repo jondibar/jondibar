@@ -85,6 +85,10 @@ Voraussetzungen: Nextcloud 32–34, PHP ≥ 8.2.
 
 ## Hinweise
 
+* **Apple Live Photos** werden nicht angezeigt. Ihr Videoteil (`IMG_1234.MOV`) wird erkannt
+  über die Live-Photo-Verknüpfung von Nextcloud oder ein gleichnamiges Foto
+  (`.HEIC`/`.JPG`) im selben Ordner.
+
 * Welche Formate laufen, entscheidet der Browser (MP4/H.264 und WebM überall;
   `.mov`/HEVC je nach Browser). Nicht abspielbare Videos zeigen einen Hinweis und
   können einfach weggewischt werden.
