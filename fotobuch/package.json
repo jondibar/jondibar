@@ -1,6 +1,6 @@
 {
 	"name": "fotobuch",
-	"version": "0.2.0",
+	"version": "1.0.0",
 	"private": true,
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
@@ -11,6 +11,7 @@
 		"build": "vite build",
 		"watch": "vite build --mode development --watch",
 		"build:demo": "vite build --config dev/demo/vite.config.ts",
+		"package": "./dev/package.sh",
 		"typecheck": "vue-tsc --noEmit",
 		"test": "vitest run --config vitest.config.ts",
 		"test:e2e": "node tests/e2e/flow.cjs",

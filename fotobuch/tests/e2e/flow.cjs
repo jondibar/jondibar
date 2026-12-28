@@ -12,8 +12,20 @@ const DEVICES = {
 	phone: { ...devices['Pixel 7'], viewport: { width: 390, height: 844 }, defaultBrowserType: undefined },
 }
 
-async function flow(browser, device) {
-	const context = await browser.newContext({ locale: 'de-CH', timezoneId: 'America/New_York', ...DEVICES[device] })
+/** Once for both: Nextcloud itself stumbles when a user logs in twice at the same time for the very first time */
+async function login(browser) {
+	const context = await browser.newContext()
+	const page = await context.newPage()
+	await page.goto('http://localhost:8080/login')
+	await page.fill('#user', 'admin')
+	await page.fill('#password', 'admin')
+	await page.press('#password', 'Enter')
+	await page.waitForURL((url) => !url.pathname.includes('login'))
+	return context.storageState()
+}
+
+async function flow(browser, device, storageState) {
+	const context = await browser.newContext({ locale: 'de-CH', timezoneId: 'America/New_York', storageState, ...DEVICES[device] })
 	const page = await context.newPage()
 	page.setDefaultTimeout(10000)
 	const errors = []
@@ -43,11 +55,6 @@ async function flow(browser, device) {
 		await (session ? send('touchEnd') : page.mouse.up())
 	}
 
-	await page.goto('http://localhost:8080/login')
-	await page.fill('#user', 'admin')
-	await page.fill('#password', 'admin')
-	await page.press('#password', 'Enter')
-	await page.waitForURL((url) => !url.pathname.includes('login'))
 	await page.goto(APP)
 	await page.addStyleTag({ content: '#firstrunwizard { display: none !important }' })
 
@@ -194,7 +201,8 @@ async function flow(browser, device) {
 (async () => {
 	const browser = await chromium.launch()
 	try {
-		const results = await Promise.allSettled(Object.keys(DEVICES).map((device) => flow(browser, device)))
+		const storageState = await login(browser)
+		const results = await Promise.allSettled(Object.keys(DEVICES).map((device) => flow(browser, device, storageState)))
 		const failed = results.filter(({ status }) => status === 'rejected')
 		if (failed.length) {
 			throw new AggregateError(failed.map(({ reason }) => reason))

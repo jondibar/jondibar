@@ -19,7 +19,8 @@ services:
       retries: 60
 
   nextcloud:
-    image: nextcloud:34-apache
+    # Same version as the real server. Others: NEXTCLOUD_TAG=34-apache ./dev/setup.sh
+    image: nextcloud:${NEXTCLOUD_TAG:-34.0.5-apache}
     depends_on:
       db:
         condition: service_healthy

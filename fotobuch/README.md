@@ -1,56 +1,83 @@
 # Fotobuch
 
-App für Nextcloud 34: zeigt die Fotos eines Ordners als Buch zum Durchblättern. Originaldateien werden nur gelesen, nie verändert.
+App für Nextcloud 34: zeigt die Fotos eines Ordners als Buch zum Durchblättern, am PC und am Handy. Originaldateien werden nur gelesen, nie verändert.
 
-**Stand: Etappe 4.** Der ganze Ablauf geht: Ordner wählen, Buch einrichten, speichern, durchblättern, bearbeiten, löschen. Leere und gelöschte Ordner, beendete Freigaben, defekte Bilder und 2000 Fotos sind geprüft. Das fertige Paket für den Server fehlt noch (Etappe 5). Der Bauauftrag steht in `CLAUDE.md`.
+Ein Buch ist eine gespeicherte Ansicht: Ordner, Filter, Sortierung und Fotos pro Seite. Neue Fotos im Ordner erscheinen beim nächsten Öffnen von selbst. Jeder User sieht nur seine eigenen Bücher.
 
-## Testumgebung starten
+## Voraussetzungen
 
-Benötigt Docker, Composer und Node 22 oder 24.
+- Nextcloud 34 mit PHP 8.2 oder neuer
+- Die mitgelieferte App «Photos» ist aktiv
+- Für iPhone-Fotos (HEIC): Imagick mit HEIC-Unterstützung (im offiziellen Image enthalten) und die HEIC-Vorschau, siehe unten
+
+## Installieren
+
+Die Befehle gelten für den Container `nextcloud-app-1`. Zuerst ein Backup machen. Danach `fotobuch.tar.gz` auf den Server kopieren und dort im gleichen Ordner ausführen:
 
 ```bash
-npm ci
+docker exec -i -u www-data nextcloud-app-1 tar xz -C /var/www/html/custom_apps < fotobuch.tar.gz
 ```
 
 ```bash
-composer install
+docker exec -u www-data nextcloud-app-1 php occ app:enable fotobuch
 ```
+
+`/var/www/html` oder `custom_apps` muss auf dem Server gespeichert sein, sonst ist die App nach dem nächsten Update des Containers weg. Das zeigt dieser Befehl, einer der beiden Pfade muss als `Destination` vorkommen:
 
 ```bash
-npm run build
+docker inspect nextcloud-app-1 --format '{{json .Mounts}}'
 ```
+
+## HEIC-Vorschau einschalten
+
+Ab Werk ist sie aus, iPhone-Fotos erscheinen dann als Platzhalter. Zuerst nachsehen, was eingestellt ist:
 
 ```bash
-./dev/setup.sh
+docker exec -u www-data nextcloud-app-1 php occ config:system:get enabledPreviewProviders
 ```
 
-Danach http://localhost:8080/apps/fotobuch/ öffnen, Anmeldung `admin` / `admin`. Eigene Testfotos, zum Beispiel HEIC vom iPhone, vor dem Start in `dev/photos/` legen (wird nicht eingecheckt). Sie erscheinen im Ordner «Eigene Fotos».
+**Steht `OC\Preview\HEIC` in der Liste,** ist nichts zu tun.
 
-Für den Zugriff vom Handy im gleichen WLAN mit `FOTOBUCH_BIND=0.0.0.0 ./dev/setup.sh` starten und `http://<IP des PCs>:8080` öffnen.
-
-Alles wieder entfernen, inklusive Testdaten:
+**Zeigt der Befehl eine Liste ohne HEIC,** diesen Eintrag ergänzen. Die übrigen bleiben erhalten:
 
 ```bash
-docker compose down -v
+docker exec -u www-data nextcloud-app-1 php occ config:system:set enabledPreviewProviders 99 --value='OC\Preview\HEIC'
 ```
 
-## Prüfen
+**Zeigt der Befehl nichts,** die Vorgabe samt HEIC setzen. Nur HEIC zu setzen, würde alle anderen Vorschaubilder abschalten:
 
-- `npm run test:php`: PHPUnit in der laufenden Test-Nextcloud, mit echten Dateien und zwei Test-Usern. Räumt hinter sich auf
-- `npm run test:e2e`: ganzer Ablauf im Browser, am PC und am simulierten Handy, in der laufenden Test-Nextcloud. Braucht Playwright, siehe `tests/e2e/flow.cjs`
-- `npm run test:e2e:hardening`: Fehlerfälle und 2000 Fotos im Browser, mit einem zweiten Test-User. Räumt hinter sich auf
-- `npm test`: Tests der Seitenaufteilung
-- `npm run typecheck`: Typen
-- `npm run build:demo`: Buchansicht ohne Nextcloud in `dev/demo/dist`, erwartet dort `photos/1.jpg` bis `photos/24.jpg`
+```bash
+i=0; for p in PNG JPEG GIF BMP XBitmap Krita WebP MarkDown TXT OpenDocument HEIC; do
+  docker exec -u www-data nextcloud-app-1 php occ config:system:set enabledPreviewProviders $i --value="OC\\Preview\\$p"; i=$((i+1))
+done
+```
 
-2000 Testbilder erzeugt `php dev/make-photos.php <Ordner> 2000`.
+## Aktualisieren
 
-## Voraussetzungen auf dem Server
+Die Bücher liegen in der Datenbank und bleiben erhalten. Den alten Ordner entfernen:
 
-- Die mitgelieferte App «Photos» ist aktiv. Sie liefert Aufnahmedatum und Bildmasse. Was fehlt, liest Fotobuch beim ersten Öffnen selbst aus den Dateien und merkt es sich in der Datenbank.
-- Imagick mit HEIC-Unterstützung, im offiziellen Image enthalten.
-- Für HEIC steht `OC\Preview\HEIC` in `enabledPreviewProviders`. Achtung: Die Liste ersetzt die Vorgabe, darum müssen auch alle bisherigen Einträge wie `OC\Preview\JPEG` darin stehen.
+```bash
+docker exec -u www-data nextcloud-app-1 rm -r /var/www/html/custom_apps/fotobuch
+```
 
-## Bekannte Falle
+Das neue Archiv entpacken und einschalten wie beim Installieren. Danach die Aktualisierung abschliessen:
 
-Aufnahmedaten nachzutragen ist für Fotobuch nicht nötig, siehe oben. Wer es für andere Apps trotzdem tut: `occ files:scan <user> --generate-metadata` bricht in Nextcloud 34.0.7 beim ersten defekten Bild ab, dessen EXIF-Daten sich nicht lesen lassen. Alle folgenden Dateien bleiben dann ohne Metadaten, und ein neuer Versuch meldet bis zu einer Stunde lang «Another process is already scanning». Mit `-vv` zeigt der Befehl, bei welcher Datei er stoppt.
+```bash
+docker exec -u www-data nextcloud-app-1 php occ upgrade
+```
+
+## Abschalten
+
+Die Bücher bleiben erhalten und sind nach dem Einschalten wieder da:
+
+```bash
+docker exec -u www-data nextcloud-app-1 php occ app:disable fotobuch
+```
+
+## Gut zu wissen
+
+- Das erste Öffnen eines grossen Ordners dauert länger, weil Nextcloud die Vorschaubilder erst erzeugt.
+- Fehlen Aufnahmedatum oder Bildmasse, liest die App sie selbst aus der Datei. Ohne Aufnahmedatum zählt das Dateidatum.
+- Vor einem Update auf Nextcloud 35 braucht es eine angepasste Version der App.
+
+Lizenz: AGPL-3.0-or-later. Entwicklung und Tests: `dev/README.md` im Repository.

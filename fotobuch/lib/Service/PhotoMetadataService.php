@@ -92,7 +92,7 @@ class PhotoMetadataService {
 
 		$result = $this->readHeader($file);
 		try {
-			$metadata ??= $this->manager->getMetadataForNode($file, true);
+			$metadata ??= $this->manager->getMetadata($file->getId(), true);
 			$metadata->setArray(self::OWN, [...$result, 'version' => $version]);
 			$this->manager->saveMetadata($metadata);
 		} catch (\Exception $e) {

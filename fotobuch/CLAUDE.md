@@ -230,3 +230,9 @@ Geprüft mit `nextcloud:34-apache` (34.0.7, PHP 8.5, x86_64):
 - 2000 Fotos: Beim Öffnen lädt das Buch 6 Vorschaubilder. Seiten, die bei gedrückter Taste nur vorbeiziehen, laden nichts (`PASSING_MS` in `FlipBook.vue`).
 - Ein gewähltes Titelbild, das es nicht mehr gibt, meldet die Schnittstelle als `null`. Dann gilt überall das erste Foto. In der Datenbank bleibt der alte Wert bis zum nächsten Speichern.
 - Die Titelbildauswahl lädt bei 2000 Fotos gut 200 kleine Vorschaubilder auf einmal, so weit lädt Chrome voraus.
+
+## Erkenntnisse aus Etappe 5
+
+- **Immer mit der Version des Servers testen.** `getMetadataForNode()` gibt es erst seit 34.0.6, auf 34.0.5 stürzte die App damit bei HEIC ab. `getMetadata()` geht in beiden, ist aber für Nextcloud 36 abgekündigt. Die Testumgebung steht darum fest auf 34.0.5.
+- Geprüft mit `nextcloud:34.0.5-apache`, MariaDB 10.11 und Redis, auf x86_64: Installation, Update und Abschalten mit den Befehlen aus `README.md`, dazu beide Browser-Tests gegen das Paket. PHPUnit läuft auch auf 34.0.7.
+- Nicht geprüft: ARM64, echte iPhone-Fotos, Safari, die ganze App auf einem echten Handy.
