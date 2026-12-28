@@ -1,4 +1,6 @@
-import type { BookPage, Photo } from '../types.ts'
+import type { BookPage } from '../types.ts'
+
+import { formatMonth } from '../format.ts'
 
 export interface PageElement {
 	element: HTMLElement
@@ -15,60 +17,68 @@ export interface PageElement {
  * @param page What is on the page
  * @param pictureUrl Address of the preview picture of a photo
  */
-export function createPageElement(page: BookPage, pictureUrl: (photo: Photo) => string): PageElement {
-	const element = document.createElement('div')
-	element.className = `fb-page fb-page--${page.kind}`
+export function createPageElement(page: BookPage, pictureUrl: (fileId: number) => string): PageElement {
+	const element = create('div', `fb-page fb-page--${page.kind}`)
+	const pictures: { slot: HTMLElement, fileId: number, name: string }[] = []
+
 	if (page.kind === 'cover' || page.kind === 'back') {
 		element.dataset.density = 'hard'
 	}
-
-	const slots: { slot: HTMLElement, photo: Photo }[] = []
-	const addSlot = (photo: Photo) => {
-		const slot = document.createElement('div')
-		slot.className = 'fb-photo'
-		element.append(slot)
-		slots.push({ slot, photo })
-	}
-
-	if (page.kind === 'photos') {
-		page.photos.forEach(addSlot)
-	} else if (page.kind === 'cover') {
-		if (page.photo) {
-			addSlot(page.photo)
+	if (page.kind === 'cover') {
+		if (page.coverFileId !== null) {
+			const slot = create('div', 'fb-photo')
+			element.append(slot)
+			pictures.push({ slot, fileId: page.coverFileId, name: '' })
 		}
-		const title = document.createElement('div')
-		title.className = 'fb-title'
-		title.textContent = page.title
-		element.append(title)
+		element.append(create('div', 'fb-title', page.title))
+	} else if (page.kind === 'chapter') {
+		const { month, year } = formatMonth(page.month)
+		const heading = create('div', 'fb-chapter')
+		heading.append(create('strong', '', month), create('span', '', year))
+		element.append(heading)
+	} else if (page.kind === 'photos') {
+		for (const { photo, x, y, width, height } of page.slots) {
+			const slot = create('div', 'fb-photo')
+			slot.dataset.fileId = String(photo.fileId)
+			Object.assign(slot.style, { left: percent(x), top: percent(y), width: percent(width), height: percent(height) })
+			element.append(slot)
+			pictures.push({ slot, fileId: photo.fileId, name: photo.name })
+		}
 	}
 
 	return {
 		element,
 		load() {
-			for (const { slot, photo } of slots) {
+			for (const { slot, fileId, name } of pictures) {
 				if (slot.childElementCount > 0) {
 					continue
 				}
 				const image = document.createElement('img')
-				image.alt = photo.name
+				image.alt = name
 				image.draggable = false
 				image.decoding = 'async'
-				image.addEventListener('error', () => {
-					const note = document.createElement('div')
-					note.className = 'fb-missing'
-					note.textContent = photo.name
-					slot.replaceChildren(note)
-				})
-				image.src = pictureUrl(photo)
+				image.addEventListener('error', () => slot.replaceChildren(...(name ? [create('div', 'fb-missing', name)] : [])))
+				image.src = pictureUrl(fileId)
 				slot.append(image)
 				// Decode ahead of time, otherwise the first flip stutters
 				image.decode?.().catch(() => {})
 			}
 		},
 		unload() {
-			for (const { slot } of slots) {
+			for (const { slot } of pictures) {
 				slot.replaceChildren()
 			}
 		},
 	}
+}
+
+function create(tag: string, className: string, text = ''): HTMLElement {
+	const element = document.createElement(tag)
+	element.className = className
+	element.textContent = text
+	return element
+}
+
+function percent(share: number): string {
+	return `${(share * 100).toFixed(3)}%`
 }

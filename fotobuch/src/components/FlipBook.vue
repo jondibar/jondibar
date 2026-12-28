@@ -5,22 +5,26 @@
 <script setup lang="ts">
 import type { FlipEngine } from '../flip/FlipEngine.ts'
 import type { PageElement } from '../flip/pageElements.ts'
-import type { BookPage, Photo } from '../types.ts'
+import type { BookPage } from '../types.ts'
 
 import { onBeforeUnmount, onMounted, useTemplateRef } from 'vue'
 import { createPageElement } from '../flip/pageElements.ts'
 import { createPageFlipEngine } from '../flip/pageFlipEngine.ts'
+import { PAGE_RATIO } from '../layout/paginate.ts'
 
 /*
  * The pages are handed over once. For another book, mount a new component via :key.
  */
 const props = defineProps<{
 	pages: BookPage[]
-	pictureUrl: (photo: Photo) => string
+	pictureUrl: (fileId: number) => string
+	startPage?: number
 }>()
 
 const emit = defineEmits<{
 	change: [visible: number[]]
+	/** A photo was tapped */
+	open: [fileId: number]
 }>()
 
 defineExpose({
@@ -60,11 +64,18 @@ onMounted(() => {
 	engine = createPageFlipEngine({
 		host: host.value!,
 		pages: elements.map(({ element }) => element),
-		startPage: 0,
-		pageRatio: 3 / 4,
+		startPage: props.startPage ?? 0,
+		pageRatio: PAGE_RATIO,
 		singlePageBelow: 600,
 		reducedMotion: () => motion.matches,
 		onChange,
+		onTap(target) {
+			const photo = target.closest<HTMLElement>('[data-file-id]')
+			if (photo) {
+				emit('open', Number(photo.dataset.fileId))
+			}
+			return photo !== null
+		},
 	})
 })
 
@@ -101,16 +112,19 @@ onBeforeUnmount(() => {
 
 .fb-page .fb-photo {
 	position: absolute;
-	inset: 5%;
 	display: flex;
 	align-items: center;
 	justify-content: center;
 }
 
+.fb-page--photos .fb-photo {
+	cursor: zoom-in;
+}
+
 .fb-page .fb-photo img {
 	display: block;
-	max-width: 100%;
-	max-height: 100%;
+	width: 100%;
+	height: 100%;
 	object-fit: contain;
 }
 
@@ -142,8 +156,33 @@ onBeforeUnmount(() => {
 	overflow-wrap: anywhere;
 }
 
+/* Sizes in container units: the page is as large as the window allows */
+.fb-page--chapter {
+	container-type: size;
+}
+
+.fb-chapter {
+	position: absolute;
+	inset: 38% 10% auto;
+	text-align: center;
+	line-height: 1.15;
+}
+
+.fb-chapter strong {
+	display: block;
+	font-size: 11cqw;
+	font-weight: 600;
+}
+
+.fb-chapter span {
+	font-size: 6cqw;
+	opacity: .7;
+}
+
 .fb-page .fb-missing {
-	padding: 24px;
+	box-sizing: border-box;
+	max-width: 100%;
+	padding: 16px;
 	border: 1px dashed currentColor;
 	border-radius: 4px;
 	font-size: 14px;

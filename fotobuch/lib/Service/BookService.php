@@ -80,6 +80,27 @@ class BookService {
 		return $this->photos->find($userId, $book->getFolderId(), $settings);
 	}
 
+	/**
+	 * What the shelf shows about a book. The cover is the chosen one as long as it is accessible, else the first photo.
+	 *
+	 * @return array{photoCount: int, coverFileId: ?int, folderPath: string}
+	 * @throws DoesNotExistException
+	 * @throws FolderNotFoundException
+	 */
+	public function summary(string $userId, int $id): array {
+		$book = $this->books->find($id, $userId);
+		$photos = $this->photos($userId, $id);
+		$cover = $book->getCoverFileId();
+		if ($cover === null || !$this->photos->isPhoto($userId, $cover)) {
+			$cover = ($photos[0] ?? null)?->fileId;
+		}
+		return [
+			'photoCount' => count($photos),
+			'coverFileId' => $cover,
+			'folderPath' => $this->photos->getFolderPath($userId, $book->getFolderId()),
+		];
+	}
+
 	private function fill(Book $book, mixed $title, mixed $folderId, mixed $coverFileId, mixed $settings): void {
 		$title = is_string($title) ? trim($title) : '';
 		if ($title === '' || !mb_check_encoding($title, 'UTF-8') || mb_strlen($title) > self::MAX_TITLE) {

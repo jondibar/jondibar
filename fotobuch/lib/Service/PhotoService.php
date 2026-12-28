@@ -40,6 +40,15 @@ class PhotoService {
 		return $node;
 	}
 
+	/**
+	 * @return string Path as the user sees it, "/" for everything
+	 * @throws FolderNotFoundException
+	 */
+	public function getFolderPath(string $userId, int $folderId): string {
+		$path = $this->getFolder($userId, $folderId)->getPath();
+		return $this->rootFolder->getUserFolder($userId)->getRelativePath($path) ?? '/';
+	}
+
 	public function isPhoto(string $userId, int $fileId): bool {
 		$node = $this->rootFolder->getUserFolder($userId)->getFirstNodeById($fileId);
 		return $node !== null && self::accepts($node);

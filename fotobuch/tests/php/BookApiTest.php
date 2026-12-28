@@ -239,6 +239,23 @@ class BookApiTest extends TestCase {
 		$this->assertTrue(self::home(self::A)->nodeExists('Album/b10.jpg'), 'files stay');
 	}
 
+	public function testSummary(): void {
+		$api = self::api(self::A);
+		$summary = fn (int $id): array => $this->data($api->summary($id));
+		$folder = self::$folder->getId();
+		$id = $this->data($api->create('T', $folder, null, ['sort' => 'name']))['id'];
+		$this->assertSame(['photoCount' => 7, 'coverFileId' => self::$files['B9.jpg']->getId(), 'folderPath' => '/Album'], $summary($id));
+
+		$cover = self::$folder->newFile('cover.jpg', self::jpeg(null, 30, 20));
+		$api->update($id, 'T', $folder, $cover->getId(), ['sort' => 'name']);
+		$this->assertSame($cover->getId(), $summary($id)['coverFileId']);
+		$cover->delete();
+		$this->assertSame(self::$files['B9.jpg']->getId(), $summary($id)['coverFileId'], 'falls back to the first photo');
+
+		$empty = $this->data($api->create('T', $folder, null, ['filters' => ['to' => '1990-01-01']]))['id'];
+		$this->assertSame([0, null], [$summary($empty)['photoCount'], $summary($empty)['coverFileId']]);
+	}
+
 	public static function invalidBooks(): array {
 		return [
 			'no title' => [['title' => ' '], 'title'],
@@ -281,6 +298,7 @@ class BookApiTest extends TestCase {
 		$this->assertSame([], $this->data($stranger->index()));
 		$this->assertError(404, 'book', $stranger->show($book['id']));
 		$this->assertError(404, 'book', $stranger->photos($book['id']));
+		$this->assertError(404, 'book', $stranger->summary($book['id']));
 		$this->assertError(404, 'book', $stranger->update($book['id'], 'Mine', self::home(self::B)->getId()));
 		$this->assertError(404, 'book', $stranger->destroy($book['id']));
 		$this->assertSame($book, $this->data(self::api(self::A)->show($book['id'])));

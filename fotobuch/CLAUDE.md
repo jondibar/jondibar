@@ -215,3 +215,11 @@ Geprüft mit `nextcloud:34-apache` (34.0.7, PHP 8.5, x86_64):
 - Bei Dateien aus `searchByMime()` ist `getInternalPath()` relativ zum durchsuchten Ordner. Den richtigen Pfad liefert der Mount Point.
 - Fehler der Schnittstelle: 400 `{error: "invalid", field}`, 404 `{error: "book"}` oder `{error: "folder"}`. `PUT` ersetzt alle Werte des Buchs.
 - Werte: `sort` ist `takenAt`, `name` oder `modified`, `density` ist `airy`, `mixed` oder `dense`.
+
+## Erkenntnisse aus Etappe 3
+
+- Neue Schnittstelle `GET /api/books/{id}/summary`: Titelbild, Anzahl Fotos und Ordnerpfad. Getrennt von der Bücherliste, weil sie alle Fotos des Ordners durchsehen muss. Das Regal fragt ein Buch nach dem anderen ab.
+- Die Ansicht steht im Hash der Adresse (`#book/3`, `#edit/3`, `#new`), damit die Zurück-Taste am Handy geht. Kein Router nötig.
+- Innerhalb von Nextcloud schliesst Escape ein `<dialog>` nicht von selbst, `PhotoViewer.vue` macht es selbst.
+- Vollbild: Das Buch legt sich immer per CSS über die Seite, echtes Vollbild kommt dazu, wo der Browser es kann. Safari auf dem iPhone kann es nicht, dort ist die Lösung noch ungeprüft.
+- Antippen läuft im Blätter-Adapter über `click`. Nach dem Ziehen meldet der Browser auch einen `click`, der wird verworfen.

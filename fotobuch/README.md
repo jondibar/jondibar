@@ -2,7 +2,7 @@
 
 App für Nextcloud 34: zeigt die Fotos eines Ordners als Buch zum Durchblättern. Originaldateien werden nur gelesen, nie verändert.
 
-**Stand: Etappe 2.** Bücher werden gespeichert, sortiert und gefiltert, aber nur über die Schnittstelle. Regal und Formular zum Einrichten folgen in Etappe 3. Bis dahin öffnet die App das neuste Buch, ein Foto pro Seite. Noch nicht für den produktiven Server gedacht. Der Bauauftrag steht in `CLAUDE.md`.
+**Stand: Etappe 3.** Der ganze Ablauf geht: Ordner wählen, Buch einrichten, speichern, durchblättern, bearbeiten, löschen. Noch nicht für den produktiven Server gedacht, Etappe 4 (Härten) und 5 (Paket) fehlen. Der Bauauftrag steht in `CLAUDE.md`.
 
 ## Testumgebung starten
 
@@ -24,7 +24,7 @@ npm run build
 ./dev/setup.sh
 ```
 
-Danach http://localhost:8080/apps/fotobuch/ öffnen, Anmeldung `admin` / `admin`. Eigene Testfotos, zum Beispiel HEIC vom iPhone, vor dem Start in `dev/photos/` legen (wird nicht eingecheckt).
+Danach http://localhost:8080/apps/fotobuch/ öffnen, Anmeldung `admin` / `admin`. Eigene Testfotos, zum Beispiel HEIC vom iPhone, vor dem Start in `dev/photos/` legen (wird nicht eingecheckt). Sie erscheinen im Ordner «Eigene Fotos».
 
 Für den Zugriff vom Handy im gleichen WLAN mit `FOTOBUCH_BIND=0.0.0.0 ./dev/setup.sh` starten und `http://<IP des PCs>:8080` öffnen.
 
@@ -37,6 +37,7 @@ docker compose down -v
 ## Prüfen
 
 - `npm run test:php`: PHPUnit in der laufenden Test-Nextcloud, mit echten Dateien und zwei Test-Usern. Räumt hinter sich auf
+- `npm run test:e2e`: ganzer Ablauf im Browser, am PC und am simulierten Handy, in der laufenden Test-Nextcloud. Braucht Playwright, siehe `tests/e2e/flow.cjs`
 - `npm test`: Tests der Seitenaufteilung
 - `npm run typecheck`: Typen
 - `npm run build:demo`: Buchansicht ohne Nextcloud in `dev/demo/dist`, erwartet dort `photos/1.jpg` bis `photos/24.jpg`

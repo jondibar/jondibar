@@ -34,19 +34,30 @@ const PICTURES = 24
 const count = ref(24)
 const result = ref('Blättere, um die Bildrate zu messen')
 
-const pages = computed(() => paginate('Sommer in den Bergen', Array.from({ length: count.value }, (_, i): Photo => ({
-	fileId: i % PICTURES + 1,
-	name: `Beispielbild ${i + 1}`,
-	takenAt: '2026-07-01T12:00:00',
-	width: null,
-	height: null,
-}))))
+/** Sizes of the pictures 1 to 24 */
+const PORTRAITS = [3, 6, 9, 12, 15, 18]
+
+const pages = computed(() => paginate({
+	title: 'Sommer in den Bergen',
+	coverFileId: null,
+	settings: { density: 'mixed', sort: 'takenAt' },
+	photos: Array.from({ length: count.value }, (_, i): Photo => {
+		const portrait = PORTRAITS.includes(i % PICTURES + 1)
+		return {
+			fileId: i + 1,
+			name: `Beispielbild ${i + 1}`,
+			takenAt: new Date(Date.UTC(2026, 5, 20 + i, 12)).toISOString().slice(0, 19),
+			width: 3,
+			height: portrait ? 4 : 2,
+		}
+	}),
+}))
 
 /**
- * @param photo The photo
+ * @param fileId Number of the photo
  */
-function pictureUrl(photo: Photo): string {
-	return `photos/${photo.fileId}.jpg`
+function pictureUrl(fileId: number): string {
+	return `photos/${(fileId - 1) % PICTURES + 1}.jpg`
 }
 
 onMounted(() => {

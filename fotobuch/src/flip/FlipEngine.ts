@@ -11,6 +11,8 @@ export interface FlipEngineOptions {
 	reducedMotion: () => boolean
 	/** Called with the indexes of all visible pages */
 	onChange: (visible: number[]) => void
+	/** Called for taps on the book. Return true to keep the page from turning. */
+	onTap: (target: Element) => boolean
 }
 
 /** All the rest of the app knows about the page flip library. */

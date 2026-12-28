@@ -7,9 +7,20 @@ export interface Photo {
 	height: number | null
 }
 
+/** Position on the page, all values are shares of the page width or height */
+export interface Slot {
+	photo: Photo
+	x: number
+	y: number
+	width: number
+	height: number
+}
+
 export type BookPage =
-	| { kind: 'cover', title: string, photo: Photo | null }
-	| { kind: 'photos', photos: Photo[] }
+	| { kind: 'cover', title: string, coverFileId: number | null }
+	/** First page of a month, YYYY-MM */
+	| { kind: 'chapter', month: string }
+	| { kind: 'photos', slots: Slot[] }
 	| { kind: 'blank' }
 	| { kind: 'back' }
 
@@ -38,4 +49,10 @@ export interface BookSettings {
 		tags: number[]
 		orientation: 'portrait' | 'landscape' | null
 	}
+}
+
+export interface BookSummary {
+	photoCount: number
+	coverFileId: number | null
+	folderPath: string
 }

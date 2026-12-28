@@ -73,6 +73,13 @@ class BookController extends Controller {
 		return $this->answer(fn (string $userId): array => $this->books->photos($userId, $id));
 	}
 
+	/** Cover, number of photos and folder path, separate because it has to look at all photos */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'GET', url: '/api/books/{id}/summary', requirements: ['id' => '\d+'])]
+	public function summary(int $id): JSONResponse {
+		return $this->answer(fn (string $userId): array => $this->books->summary($userId, $id));
+	}
+
 	/** Same list for settings that are not saved yet */
 	#[NoAdminRequired]
 	#[FrontpageRoute(verb: 'POST', url: '/api/preview-list')]

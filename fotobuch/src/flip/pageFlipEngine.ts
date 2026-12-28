@@ -32,7 +32,7 @@ const FLICK_SPEED = 0.3
  * @param options What to show and where
  */
 export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
-	const { host, pages, pageRatio, reducedMotion, onChange } = options
+	const { host, pages, pageRatio, reducedMotion, onChange, onTap } = options
 
 	// The library removes its root on destroy(), so give it one of its own
 	const root = document.createElement('div')
@@ -175,6 +175,8 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 	// --- Dragging, swiping and clicking ---
 
 	let press: { id: number, x: number, y: number, lastX: number, lastTime: number, speed: number } | null = null
+	/** The browser reports a click after dragging, too */
+	let wasDragged = false
 	let drag: { forward: boolean, startX: number } | null = null
 
 	/**
@@ -221,6 +223,7 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 		if (press !== null || !event.isPrimary || event.button !== 0) {
 			return
 		}
+		wasDragged = false
 		press = {
 			id: event.pointerId,
 			x: event.clientX,
@@ -248,6 +251,7 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 				return
 			}
 			settle()
+			wasDragged = true
 			drag = { forward: dx < 0, startX: event.clientX }
 			host.setPointerCapture(event.pointerId)
 		}
@@ -261,7 +265,7 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 		if (press === null || event.pointerId !== press.id) {
 			return
 		}
-		const { x, speed } = press
+		const { speed } = press
 		const wasDrag = drag
 		const cancelled = event.type === 'pointercancel'
 		// Holding still before letting go is no flick
@@ -270,10 +274,6 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 		drag = null
 
 		if (wasDrag === null) {
-			if (!cancelled) {
-				const box = host.getBoundingClientRect()
-				turn(x > box.left + box.width / (isSingle() ? 3 : 2))
-			}
 			return
 		}
 		if (reducedMotion()) {
@@ -293,6 +293,15 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 		release(!cancelled && (along > FLICK_SPEED || (isFar && along > -FLICK_SPEED)))
 	}
 
+	function onClick(event: MouseEvent) {
+		if (wasDragged || onTap(event.target as Element)) {
+			return
+		}
+		const box = host.getBoundingClientRect()
+		turn(event.clientX > box.left + box.width / (isSingle() ? 3 : 2))
+	}
+
+	host.addEventListener('click', onClick)
 	host.addEventListener('pointerdown', onPointerDown)
 	host.addEventListener('pointermove', onPointerMove)
 	host.addEventListener('pointerup', onPointerEnd)
@@ -318,6 +327,7 @@ export function createPageFlipEngine(options: FlipEngineOptions): FlipEngine {
 			destroyed = true
 			cancelAnimationFrame(frame)
 			observer.disconnect()
+			host.removeEventListener('click', onClick)
 			host.removeEventListener('pointerdown', onPointerDown)
 			host.removeEventListener('pointermove', onPointerMove)
 			host.removeEventListener('pointerup', onPointerEnd)
