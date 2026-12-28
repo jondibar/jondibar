@@ -251,6 +251,7 @@ class BookApiTest extends TestCase {
 		$this->assertSame($cover->getId(), $summary($id)['coverFileId']);
 		$cover->delete();
 		$this->assertSame(self::$files['B9.jpg']->getId(), $summary($id)['coverFileId'], 'falls back to the first photo');
+		$this->assertNull($this->data($api->show($id))['coverFileId'], 'same in the book itself');
 
 		$empty = $this->data($api->create('T', $folder, null, ['filters' => ['to' => '1990-01-01']]))['id'];
 		$this->assertSame([0, null], [$summary($empty)['photoCount'], $summary($empty)['coverFileId']]);

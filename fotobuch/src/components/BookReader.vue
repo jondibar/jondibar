@@ -1,19 +1,27 @@
 <template>
-	<NcEmptyContent v-if="message" :name="message">
+	<NcEmptyContent v-if="message" :name="message" :description="hint">
+		<template #icon>
+			<BookIcon name="folder" />
+		</template>
 		<template #action>
-			<NcButton href="#">
-				{{ t('fotobuch', 'To the shelf') }}
-			</NcButton>
+			<div class="actions">
+				<NcButton v-if="book" variant="primary" @click="open(`edit/${id}`)">
+					{{ t('fotobuch', 'Edit book') }}
+				</NcButton>
+				<NcButton @click="open('')">
+					{{ t('fotobuch', 'To the shelf') }}
+				</NcButton>
+			</div>
 		</template>
 	</NcEmptyContent>
-	<NcEmptyContent v-else-if="!book" :name="t('fotobuch', 'Loading photos …')">
+	<NcEmptyContent v-else-if="pages.length === 0" :name="t('fotobuch', 'Loading photos …')">
 		<template #icon>
 			<NcLoadingIcon />
 		</template>
 	</NcEmptyContent>
 	<BookView
 		v-else
-		:title="book.title"
+		:title="book!.title"
 		:pages="pages"
 		:picture-url="previewUrl">
 		<button
@@ -44,26 +52,38 @@ import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import BookIcon from './BookIcon.vue'
 import BookView from './BookView.vue'
 import { errorMessage, getBook, getPhotos, previewUrl } from '../api.ts'
+import { explainEmpty } from '../format.ts'
 import { paginate } from '../layout/paginate.ts'
 import { open } from '../route.ts'
 
 const props = defineProps<{ id: number }>()
 
 const message = ref('')
+const hint = ref('')
 const book = shallowRef<Book>()
 const pages = shallowRef<BookPage[]>([])
 
 onMounted(async () => {
 	try {
-		const [loaded, photos] = await Promise.all([getBook(props.id), getPhotos(props.id)])
+		book.value = await getBook(props.id)
+		const photos = await getPhotos(props.id)
 		if (photos.length === 0) {
-			message.value = t('fotobuch', 'No photos match this book.')
+			message.value = t('fotobuch', '“{title}” is empty', { title: book.value.title }, { escape: false })
+			hint.value = explainEmpty(book.value.settings)
 			return
 		}
-		pages.value = paginate({ ...loaded, photos })
-		book.value = loaded
+		pages.value = paginate({ ...book.value, photos })
 	} catch (error) {
 		message.value = errorMessage(error)
 	}
 })
 </script>
+
+<style scoped>
+.actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: center;
+	gap: 8px;
+}
+</style>

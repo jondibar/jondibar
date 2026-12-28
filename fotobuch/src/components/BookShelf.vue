@@ -11,9 +11,9 @@
 		</header>
 
 		<NcNoteCard v-if="message" type="error" :text="message" />
-		<NcLoadingIcon v-else-if="!books" :size="48" />
+		<NcLoadingIcon v-if="!books && !message" :size="48" />
 		<NcEmptyContent
-			v-else-if="books.length === 0"
+			v-else-if="books?.length === 0"
 			:name="t('fotobuch', 'You have no books yet')"
 			:description="t('fotobuch', 'Choose a folder with photos and leaf through it like a book.')">
 			<template #action>
@@ -25,7 +25,7 @@
 				</NcButton>
 			</template>
 		</NcEmptyContent>
-		<ul v-else>
+		<ul v-else-if="books">
 			<li v-for="book in books" :key="book.id">
 				<a :href="`#book/${book.id}`" class="cover">
 					<span class="cover__picture">
@@ -109,6 +109,7 @@ async function loadDetails(list: Book[]) {
 
 async function confirmDelete() {
 	const book = deleting.value!
+	message.value = ''
 	deleting.value = null
 	try {
 		await deleteBook(book.id)

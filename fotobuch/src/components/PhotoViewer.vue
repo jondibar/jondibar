@@ -8,7 +8,7 @@
 		@pointerdown="onPointerDown"
 		@pointerup="onPointerUp">
 		<p v-if="failed" class="viewer__missing">
-			{{ t('fotobuch', 'No preview for {name}', { name: photo.name }) }}
+			{{ t('fotobuch', 'No preview for {name}', { name: photo.name }, { escape: false }) }}
 		</p>
 		<img
 			v-else

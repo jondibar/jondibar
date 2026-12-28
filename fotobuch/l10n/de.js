@@ -3,7 +3,6 @@ OC.L10N.register(
     {
     "Photo Book": "Fotobuch",
     "Loading photos …": "Fotos werden geladen …",
-    "No photos match this book.": "Zu diesem Buch passen keine Fotos.",
     "The folder of this book no longer exists or is no longer shared with you.": "Den Ordner dieses Buchs gibt es nicht mehr, oder er ist nicht mehr mit dir geteilt.",
     "This book does not exist.": "Dieses Buch gibt es nicht.",
     "That did not work. Please try again.": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
@@ -76,6 +75,11 @@ OC.L10N.register(
     "_%n page_::_%n pages_": [
         "%n Seite",
         "%n Seiten"
-    ]
+    ],
+    "The period ends before it starts.": "Der Zeitraum endet, bevor er beginnt.",
+    "No photo in this folder matches the filters. Loosen or remove them.": "Kein Foto in diesem Ordner passt zu den Filtern. Lockere oder entferne sie.",
+    "There are no photos in this folder yet. New ones appear here on their own.": "In diesem Ordner sind noch keine Fotos. Neue erscheinen hier von selbst.",
+    "There are no photos directly in this folder. Subfolders are not included at the moment.": "Direkt in diesem Ordner sind keine Fotos. Unterordner sind zurzeit nicht eingeschlossen.",
+    "“{title}” is empty": "«{title}» ist leer"
 },
 "nplurals=2; plural=(n != 1);");

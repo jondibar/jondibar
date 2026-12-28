@@ -29,10 +29,17 @@ class BookService {
 	}
 
 	/**
+	 * A chosen cover that has disappeared since is reported as null, so the first photo takes its place.
+	 *
 	 * @throws DoesNotExistException
 	 */
 	public function get(string $userId, int $id): Book {
-		return $this->books->find($id, $userId);
+		$book = $this->books->find($id, $userId);
+		$cover = $book->getCoverFileId();
+		if ($cover !== null && !$this->photos->isPhoto($userId, $cover)) {
+			$book->setCoverFileId(null);
+		}
+		return $book;
 	}
 
 	/**
@@ -88,15 +95,11 @@ class BookService {
 	 * @throws FolderNotFoundException
 	 */
 	public function summary(string $userId, int $id): array {
-		$book = $this->books->find($id, $userId);
+		$book = $this->get($userId, $id);
 		$photos = $this->photos($userId, $id);
-		$cover = $book->getCoverFileId();
-		if ($cover === null || !$this->photos->isPhoto($userId, $cover)) {
-			$cover = ($photos[0] ?? null)?->fileId;
-		}
 		return [
 			'photoCount' => count($photos),
-			'coverFileId' => $cover,
+			'coverFileId' => $book->getCoverFileId() ?? ($photos[0] ?? null)?->fileId,
 			'folderPath' => $this->photos->getFolderPath($userId, $book->getFolderId()),
 		];
 	}

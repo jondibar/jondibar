@@ -41,12 +41,15 @@ export function previewUrl(fileId: number, size: number): string {
  * @param error Whatever a request has thrown
  */
 export function errorMessage(error: unknown): string {
-	const code = isAxiosError(error) ? error.response?.data?.error : undefined
+	const { error: code, field } = (isAxiosError(error) && error.response?.data) || {}
 	if (code === 'folder') {
 		return t('fotobuch', 'The folder of this book no longer exists or is no longer shared with you.')
 	}
 	if (code === 'book') {
 		return t('fotobuch', 'This book does not exist.')
+	}
+	if (field === 'settings.filters.to') {
+		return t('fotobuch', 'The period ends before it starts.')
 	}
 	return t('fotobuch', 'That did not work. Please try again.')
 }

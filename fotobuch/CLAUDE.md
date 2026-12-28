@@ -223,3 +223,10 @@ Geprüft mit `nextcloud:34-apache` (34.0.7, PHP 8.5, x86_64):
 - Innerhalb von Nextcloud schliesst Escape ein `<dialog>` nicht von selbst, `PhotoViewer.vue` macht es selbst.
 - Vollbild: Das Buch legt sich immer per CSS über die Seite, echtes Vollbild kommt dazu, wo der Browser es kann. Safari auf dem iPhone kann es nicht, dort ist die Lösung noch ungeprüft.
 - Antippen läuft im Blätter-Adapter über `click`. Nach dem Ziehen meldet der Browser auch einen `click`, der wird verworfen.
+
+## Erkenntnisse aus Etappe 4
+
+- Geprüft mit `tests/e2e/hardening.cjs`, alle Fälle aus der Etappe samt Freigabe, die bei offenem Buch endet.
+- 2000 Fotos: Beim Öffnen lädt das Buch 6 Vorschaubilder. Seiten, die bei gedrückter Taste nur vorbeiziehen, laden nichts (`PASSING_MS` in `FlipBook.vue`).
+- Ein gewähltes Titelbild, das es nicht mehr gibt, meldet die Schnittstelle als `null`. Dann gilt überall das erste Foto. In der Datenbank bleibt der alte Wert bis zum nächsten Speichern.
+- Die Titelbildauswahl lädt bei 2000 Fotos gut 200 kleine Vorschaubilder auf einmal, so weit lädt Chrome voraus.

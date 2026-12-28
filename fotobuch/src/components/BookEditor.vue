@@ -90,7 +90,7 @@
 			<fieldset v-if="photos?.length">
 				<legend>{{ t('fotobuch', 'Cover') }}</legend>
 				<div class="editor__cover">
-					<img :key="shownCover" :src="previewUrl(shownCover, 256)" alt="">
+					<PhotoThumb :key="shownCover" :file-id="shownCover" :name="shownCoverName" />
 					<div>
 						<p>{{ coverFileId === null ? t('fotobuch', 'First photo') : t('fotobuch', 'Chosen photo') }}</p>
 						<NcButton @click="choosingCover = true">
@@ -103,6 +103,7 @@
 				</div>
 			</fieldset>
 
+			<NcNoteCard v-if="photos?.length === 0" type="warning" :text="explainEmpty(settings)" />
 			<NcNoteCard v-if="message" type="error" :text="message" />
 			<footer>
 				<output aria-live="polite">{{ summary }}</output>
@@ -128,7 +129,7 @@
 					:aria-label="photo.name"
 					:aria-pressed="photo.fileId === shownCover"
 					@click="chooseCover(photo.fileId)">
-					<img :src="previewUrl(photo.fileId, 256)" alt="" loading="lazy">
+					<PhotoThumb :file-id="photo.fileId" :name="photo.name" />
 				</button>
 			</div>
 		</NcDialog>
@@ -149,7 +150,9 @@ import NcNoteCard from '@nextcloud/vue/components/NcNoteCard'
 import NcSelectTags from '@nextcloud/vue/components/NcSelectTags'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import BookIcon from './BookIcon.vue'
-import { createBook, errorMessage, getBook, getPreviewList, getSummary, previewUrl, updateBook } from '../api.ts'
+import PhotoThumb from './PhotoThumb.vue'
+import { createBook, errorMessage, getBook, getPreviewList, getSummary, updateBook } from '../api.ts'
+import { explainEmpty } from '../format.ts'
 import { paginate } from '../layout/paginate.ts'
 import { open } from '../route.ts'
 
@@ -180,6 +183,7 @@ const settings = ref<BookSettings>({
 /** undefined while loading */
 const photos = shallowRef<Photo[]>()
 const shownCover = computed(() => coverFileId.value ?? photos.value?.[0]?.fileId ?? 0)
+const shownCoverName = computed(() => photos.value?.find(({ fileId }) => fileId === shownCover.value)?.name ?? '')
 
 const summary = computed(() => {
 	if (folderId.value === null || message.value) {
@@ -371,10 +375,10 @@ fieldset p {
 	gap: 16px;
 }
 
-.editor__cover img {
+.editor__cover .thumb {
+	flex: none;
 	width: 120px;
 	height: 120px;
-	object-fit: contain;
 	background: var(--color-background-dark);
 }
 
@@ -398,13 +402,6 @@ fieldset p {
 .editor__choice button[aria-pressed=true],
 .editor__choice button:focus-visible {
 	outline: 3px solid var(--color-primary-element);
-}
-
-.editor__choice img {
-	display: block;
-	width: 100%;
-	height: 100%;
-	object-fit: contain;
 }
 
 /* The count stays in sight while the filters change */

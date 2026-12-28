@@ -1,5 +1,6 @@
 import type { BookPage } from '../types.ts'
 
+import { translate as t } from '@nextcloud/l10n'
 import { formatMonth } from '../format.ts'
 
 export interface PageElement {
@@ -57,7 +58,7 @@ export function createPageElement(page: BookPage, pictureUrl: (fileId: number) =
 				image.alt = name
 				image.draggable = false
 				image.decoding = 'async'
-				image.addEventListener('error', () => slot.replaceChildren(...(name ? [create('div', 'fb-missing', name)] : [])))
+				image.addEventListener('error', () => slot.replaceChildren(...(name ? [create('div', 'fb-missing', t('fotobuch', 'No preview for {name}', { name }, { escape: false }))] : [])))
 				image.src = pictureUrl(fileId)
 				slot.append(image)
 				// Decode ahead of time, otherwise the first flip stutters
@@ -66,6 +67,8 @@ export function createPageElement(page: BookPage, pictureUrl: (fileId: number) =
 		},
 		unload() {
 			for (const { slot } of pictures) {
+				// Also stops a download that is still running
+				slot.querySelector('img')?.removeAttribute('src')
 				slot.replaceChildren()
 			}
 		},

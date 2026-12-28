@@ -27,6 +27,8 @@ for provider in PNG JPEG GIF BMP XBitmap Krita WebP MarkDown TXT OpenDocument HE
 done
 occ config:system:set default_language --value=de >/dev/null
 occ app:enable fotobuch
+# Its welcome dialog would cover the app
+occ app:disable firstrunwizard >/dev/null
 
 target=/var/www/html/data/admin/files/Fotobuch-Test
 run php custom_apps/fotobuch/dev/make-photos.php "$target"

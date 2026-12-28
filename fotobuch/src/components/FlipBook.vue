@@ -42,10 +42,31 @@ const host = useTemplateRef('host')
 let engine: FlipEngine | null = null
 let elements: PageElement[] = []
 
+/** Pages that are on screen for less than this, while a key is held down, load nothing */
+const PASSING_MS = 150
+
+let lastChange = -Infinity
+let loadTimer: number | undefined
+
 /**
  * @param visible Indexes of the pages on screen
  */
 function onChange(visible: number[]) {
+	window.clearTimeout(loadTimer)
+	const now = performance.now()
+	if (now - lastChange > PASSING_MS) {
+		loadAround(visible)
+	} else {
+		loadTimer = window.setTimeout(() => loadAround(visible), PASSING_MS)
+	}
+	lastChange = now
+	emit('change', visible)
+}
+
+/**
+ * @param visible Indexes of the pages on screen
+ */
+function loadAround(visible: number[]) {
 	const first = visible[0]
 	const last = visible.at(-1)!
 	elements.forEach((page, index) => {
@@ -55,7 +76,6 @@ function onChange(visible: number[]) {
 			page.unload()
 		}
 	})
-	emit('change', visible)
 }
 
 onMounted(() => {
@@ -80,6 +100,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+	window.clearTimeout(loadTimer)
 	engine?.destroy()
 	engine = null
 	elements = []
