@@ -260,6 +260,21 @@ class BookApiTest extends TestCase {
 		$this->assertTrue(self::home(self::A)->nodeExists('Album/b10.jpg'), 'files stay');
 	}
 
+	public function testBookFromVersion10(): void {
+		$api = self::api(self::A);
+		$id = $this->data($api->create('T', self::$folder->getId()))['id'];
+		$mapper = Server::get(BookMapper::class);
+		$book = $mapper->find($id, self::A);
+		$book->setSettings('{"recursive":true,"sort":"name","direction":"asc","density":"mixed","filters":{"from":null,"to":null,"favorites":false,"tags":[],"orientation":null}}');
+		$mapper->update($book);
+
+		$settings = $this->data($api->show($id))['settings'];
+		$this->assertArrayHasKey('sample', $settings);
+		$this->assertNull($settings['sample']);
+		$this->assertSame($settings, $this->data($api->index())[0]['settings']);
+		$this->assertCount(7, $this->data($api->photos($id)));
+	}
+
 	public function testSummary(): void {
 		$api = self::api(self::A);
 		$summary = fn (int $id): array => $this->data($api->summary($id));

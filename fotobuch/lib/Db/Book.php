@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace OCA\Fotobuch\Db;
 
+use OCA\Fotobuch\Service\BookSettings;
 use OCP\AppFramework\Db\Entity;
 use OCP\DB\Types;
 
@@ -47,7 +48,8 @@ class Book extends Entity implements \JsonSerializable {
 			'title' => $this->getTitle(),
 			'folderId' => $this->getFolderId(),
 			'coverFileId' => $this->getCoverFileId(),
-			'settings' => json_decode($this->getSettings(), true, flags: JSON_THROW_ON_ERROR),
+			// Adds the defaults of settings that did not exist yet when the book was saved
+			'settings' => BookSettings::fromInput(json_decode($this->getSettings(), true, flags: JSON_THROW_ON_ERROR))->jsonSerialize(),
 			'createdAt' => $this->getCreatedAt(),
 			'updatedAt' => $this->getUpdatedAt(),
 		];
