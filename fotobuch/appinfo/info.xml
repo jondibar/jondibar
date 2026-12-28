@@ -1,0 +1,32 @@
+<?xml version="1.0"?>
+<info xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+      xsi:noNamespaceSchemaLocation="https://apps.nextcloud.com/schema/apps/info.xsd">
+    <id>fotobuch</id>
+    <name>Photo Book</name>
+    <name lang="de">Fotobuch</name>
+    <name lang="de_DE">Fotobuch</name>
+    <summary>Leaf through the photos of a folder like a photo book</summary>
+    <summary lang="de">Die Fotos eines Ordners wie ein Fotobuch durchblättern</summary>
+    <summary lang="de_DE">Die Fotos eines Ordners wie ein Fotobuch durchblättern</summary>
+    <description><![CDATA[Turns a folder into a photo book you can leaf through in the browser. Your original files are only read, never changed.]]></description>
+    <description lang="de"><![CDATA[Macht aus einem Ordner ein Fotobuch zum Durchblättern im Browser. Die Originaldateien werden nur gelesen, nie verändert.]]></description>
+    <description lang="de_DE"><![CDATA[Macht aus einem Ordner ein Fotobuch zum Durchblättern im Browser. Die Originaldateien werden nur gelesen, nie verändert.]]></description>
+    <version>0.1.0</version>
+    <licence>AGPL-3.0-or-later</licence>
+    <author>jondibar</author>
+    <namespace>Fotobuch</namespace>
+    <category>multimedia</category>
+    <bugs>https://github.com/jondibar/jondibar/issues</bugs>
+    <dependencies>
+        <php min-version="8.2"/>
+        <nextcloud min-version="34" max-version="34"/>
+    </dependencies>
+    <navigations>
+        <navigation>
+            <name>Photo Book</name>
+            <route>fotobuch.page.index</route>
+            <icon>app.svg</icon>
+            <type>link</type>
+        </navigation>
+    </navigations>
+</info>

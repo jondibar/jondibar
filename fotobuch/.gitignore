@@ -1,0 +1,7 @@
+node_modules/
+/js/
+/css/
+/dev/demo/dist/
+/dev/photos/
+.phpunit.cache/
+/vendor/

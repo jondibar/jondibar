@@ -1,0 +1,48 @@
+# Fotobuch
+
+App für Nextcloud 34: zeigt die Fotos eines Ordners als Buch zum Durchblättern. Originaldateien werden nur gelesen, nie verändert.
+
+**Stand: Etappe 1, Prototyp.** Die App zeigt fest den Ordner `Fotobuch-Test` des angemeldeten Users, inklusive Unterordner, ein Foto pro Seite. Noch nicht für den produktiven Server gedacht. Der Bauauftrag steht in `CLAUDE.md`.
+
+## Testumgebung starten
+
+Benötigt Docker und Node 22 oder 24.
+
+```bash
+npm ci
+```
+
+```bash
+npm run build
+```
+
+```bash
+./dev/setup.sh
+```
+
+Danach http://localhost:8080/apps/fotobuch/ öffnen, Anmeldung `admin` / `admin`. Eigene Testfotos, zum Beispiel HEIC vom iPhone, vor dem Start in `dev/photos/` legen (wird nicht eingecheckt).
+
+Für den Zugriff vom Handy im gleichen WLAN mit `FOTOBUCH_BIND=0.0.0.0 ./dev/setup.sh` starten und `http://<IP des PCs>:8080` öffnen.
+
+Alles wieder entfernen, inklusive Testdaten:
+
+```bash
+docker compose down -v
+```
+
+## Prüfen
+
+- `npm test`: Tests der Seitenaufteilung
+- `npm run typecheck`: Typen
+- `npm run build:demo`: Buchansicht ohne Nextcloud in `dev/demo/dist`, erwartet dort `photos/1.jpg` bis `photos/24.jpg`
+
+2000 Testbilder erzeugt `php dev/make-photos.php <Ordner> 2000`.
+
+## Voraussetzungen auf dem Server
+
+- Die mitgelieferte App «Photos» ist aktiv. Sie liefert Aufnahmedatum und Bildmasse.
+- Für HEIC steht `OC\Preview\HEIC` in `enabledPreviewProviders`. Achtung: Die Liste ersetzt die Vorgabe, darum müssen auch alle bisherigen Einträge wie `OC\Preview\JPEG` darin stehen.
+
+## Bekannte Falle
+
+`occ files:scan <user> --generate-metadata` bricht in Nextcloud 34.0.7 beim ersten defekten Bild ab, dessen EXIF-Daten sich nicht lesen lassen. Alle folgenden Dateien bleiben dann ohne Metadaten, und ein neuer Versuch meldet bis zu einer Stunde lang «Another process is already scanning». Mit `-vv` zeigt der Befehl, bei welcher Datei er stoppt.
