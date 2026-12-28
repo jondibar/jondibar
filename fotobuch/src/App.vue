@@ -17,7 +17,7 @@
 </template>
 
 <script setup lang="ts">
-import type { BookPage, Photo } from './types.ts'
+import type { Book, BookPage, Photo } from './types.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { translate as t } from '@nextcloud/l10n'
@@ -49,17 +49,24 @@ function pictureUrl(photo: Photo): string {
 	})
 }
 
+// Until the shelf comes in stage 3, open the newest book
 onMounted(async () => {
 	try {
-		const { data } = await axios.get<{ title: string, photos: Photo[] }>(generateUrl('/apps/fotobuch/api/prototype/photos'))
-		if (data.photos.length === 0) {
-			message.value = t('fotobuch', 'There are no photos in the folder “{folder}”.', { folder: data.title })
+		const { data: books } = await axios.get<Book[]>(generateUrl('/apps/fotobuch/api/books'))
+		if (books.length === 0) {
+			message.value = t('fotobuch', 'You have no books yet.')
+			return
 		}
-		title.value = data.title
-		pages.value = paginate(data.title, data.photos)
+		const { data: photos } = await axios.get<Photo[]>(generateUrl('/apps/fotobuch/api/books/{id}/photos', { id: books[0].id }))
+		if (photos.length === 0) {
+			message.value = t('fotobuch', 'No photos match this book.')
+			return
+		}
+		title.value = books[0].title
+		pages.value = paginate(books[0].title, photos)
 	} catch (error) {
-		message.value = isAxiosError(error) && error.response?.status === 404
-			? t('fotobuch', 'The folder “{folder}” does not exist.', { folder: error.response.data.folder })
+		message.value = isAxiosError(error) && error.response?.data?.error === 'folder'
+			? t('fotobuch', 'The folder of this book no longer exists or is no longer shared with you.')
 			: t('fotobuch', 'The photos could not be loaded.')
 	} finally {
 		loading.value = false

@@ -4,7 +4,7 @@ import { expect, test } from 'vitest'
 import { paginate } from '../../src/layout/paginate.ts'
 
 const photos = (count: number): Photo[] => Array.from({ length: count }, (_, i) => ({
-	fileId: i + 1, name: `${i + 1}.jpg`, takenAt: i, width: 3, height: 2,
+	fileId: i + 1, name: `${i + 1}.jpg`, takenAt: '2026-07-01T12:00:00', width: 3, height: 2,
 }))
 
 test.each([0, 1, 2, 3, 24, 2000])('%i photos: covers stand alone and every photo appears once, in order', (count) => {

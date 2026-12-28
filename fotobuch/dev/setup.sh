@@ -39,4 +39,14 @@ occ files:scan admin --path=/admin/files/Fotobuch-Test --generate-metadata
 run mv /tmp/defekt.jpg "$target/defekt.jpg"
 occ files:scan admin --path=/admin/files/Fotobuch-Test --quiet
 
+# A book to look at, unless there is one from an earlier run
+api() { run curl -fsS -u admin:admin -H 'OCS-APIRequest: true' -H 'Content-Type: application/json' "$@"; }
+books=http://localhost/index.php/apps/fotobuch/api/books
+if [ "$(api $books)" = '[]' ]; then
+	folder=$(api -X PROPFIND -H 'Depth: 0' http://localhost/remote.php/dav/files/admin/Fotobuch-Test \
+		-d '<d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:prop><oc:fileid/></d:prop></d:propfind>' \
+		| sed -n 's/.*<oc:fileid>\([0-9]*\)<.*/\1/p')
+	api -o /dev/null -d "{\"title\": \"Fotobuch-Test\", \"folderId\": $folder}" $books
+fi
+
 echo "Fertig: http://localhost:8080/apps/fotobuch/ (admin / admin)"

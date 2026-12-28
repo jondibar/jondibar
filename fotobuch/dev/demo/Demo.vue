@@ -37,7 +37,7 @@ const result = ref('Blättere, um die Bildrate zu messen')
 const pages = computed(() => paginate('Sommer in den Bergen', Array.from({ length: count.value }, (_, i): Photo => ({
 	fileId: i % PICTURES + 1,
 	name: `Beispielbild ${i + 1}`,
-	takenAt: i,
+	takenAt: '2026-07-01T12:00:00',
 	width: null,
 	height: null,
 }))))

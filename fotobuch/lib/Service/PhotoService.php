@@ -4,70 +4,129 @@ declare(strict_types=1);
 
 namespace OCA\Fotobuch\Service;
 
+use OCA\Fotobuch\Exception\FolderNotFoundException;
 use OCP\Files\File;
 use OCP\Files\Folder;
 use OCP\Files\IRootFolder;
-use OCP\Files\NotFoundException;
-use OCP\FilesMetadata\IFilesMetadataManager;
-use OCP\FilesMetadata\Model\IFilesMetadata;
+use OCP\Files\Node;
+use OCP\ITagManager;
+use OCP\IUserManager;
+use OCP\SystemTag\ISystemTagManager;
+use OCP\SystemTag\ISystemTagObjectMapper;
+use OCP\SystemTag\TagNotFoundException;
 
 /**
- * Finds photos. Strictly read-only, and always through the folder of the given user.
+ * Finds, filters and sorts photos. Strictly read-only, and always through the folder of the given user.
  */
 class PhotoService {
-	private const KEY_DATE = 'photos-original_date_time';
-	private const KEY_SIZE = 'photos-size';
-
 	public function __construct(
 		private IRootFolder $rootFolder,
-		private IFilesMetadataManager $metadata,
+		private PhotoMetadataService $metadata,
+		private ITagManager $tagManager,
+		private ISystemTagManager $systemTags,
+		private ISystemTagObjectMapper $systemTagMapper,
+		private IUserManager $userManager,
 	) {
 	}
 
 	/**
-	 * All images of a folder including subfolders, oldest first.
-	 *
-	 * @return list<array{fileId: int, name: string, takenAt: int, width: ?int, height: ?int}>
-	 * @throws NotFoundException if the folder is missing, unreadable or not a folder
+	 * @throws FolderNotFoundException
 	 */
-	public function listFolder(string $userId, string $path): array {
-		$folder = $this->rootFolder->getUserFolder($userId)->get($path);
-		if (!$folder instanceof Folder || !$folder->isReadable()) {
-			throw new NotFoundException();
+	public function getFolder(string $userId, int $folderId): Folder {
+		$node = $this->rootFolder->getUserFolder($userId)->getFirstNodeById($folderId);
+		if (!$node instanceof Folder || !$node->isReadable()) {
+			throw new FolderNotFoundException();
+		}
+		return $node;
+	}
+
+	public function isPhoto(string $userId, int $fileId): bool {
+		$node = $this->rootFolder->getUserFolder($userId)->getFirstNodeById($fileId);
+		return $node !== null && self::accepts($node);
+	}
+
+	/**
+	 * @return list<Photo>
+	 * @throws FolderNotFoundException
+	 */
+	public function find(string $userId, int $folderId, BookSettings $settings): array {
+		$folder = $this->getFolder($userId, $folderId);
+		$nodes = $settings->recursive ? $folder->searchByMime('image') : $folder->getDirectoryListing();
+		$files = array_values(array_filter($nodes, self::accepts(...)));
+
+		// Cheap filters first, they save reading metadata
+		if ($settings->favorites) {
+			$files = self::only($files, $this->tagManager->load('files', [], false, $userId)?->getFavorites() ?: []);
+		}
+		if ($settings->tags !== []) {
+			$files = self::only($files, $this->taggedFiles($userId, $settings->tags));
 		}
 
-		$files = array_values(array_filter(
-			$folder->searchByMime('image'),
-			static fn ($node): bool => $node instanceof File && $node->isReadable(),
+		$photos = array_values(array_filter(
+			$this->metadata->describe($files, $userId),
+			static function (Photo $photo) use ($settings): bool {
+				$day = substr($photo->takenAt, 0, 10);
+				return ($settings->from === null || $day >= $settings->from)
+					&& ($settings->to === null || $day <= $settings->to)
+					&& ($settings->orientation === null || $photo->orientation() === $settings->orientation);
+			},
 		));
-		$metadata = $this->metadata->getMetadataForFiles(
-			array_map(static fn (File $file): int => $file->getId(), $files),
-		);
-
-		$photos = array_map(
-			fn (File $file): array => $this->describe($file, $metadata[$file->getId()] ?? null),
-			$files,
-		);
-		usort($photos, static fn (array $a, array $b): int => $a['takenAt'] <=> $b['takenAt']
-			?: strnatcasecmp($a['name'], $b['name'])
-			?: $a['fileId'] <=> $b['fileId']);
+		self::sort($photos, $settings);
 		return $photos;
 	}
 
 	/**
-	 * @return array{fileId: int, name: string, takenAt: int, width: ?int, height: ?int}
+	 * @param list<Photo> $photos
 	 */
-	private function describe(File $file, ?IFilesMetadata $metadata): array {
-		// Files that were never indexed have no metadata; they are shown all the same
-		$takenAt = $metadata?->hasKey(self::KEY_DATE) ? $metadata->getInt(self::KEY_DATE) : $file->getMTime();
-		$size = $metadata?->hasKey(self::KEY_SIZE) ? $metadata->getArray(self::KEY_SIZE) : [];
+	private static function sort(array &$photos, BookSettings $settings): void {
+		$sign = $settings->direction === 'desc' ? -1 : 1;
+		$compare = match ($settings->sort) {
+			'takenAt' => static fn (Photo $a, Photo $b): int => $a->takenAt <=> $b->takenAt,
+			'name' => static fn (Photo $a, Photo $b): int => strnatcasecmp($a->name, $b->name),
+			'modified' => static fn (Photo $a, Photo $b): int => $a->modified <=> $b->modified,
+		};
+		// The direction does not apply to ties, so these always keep their order
+		usort($photos, static fn (Photo $a, Photo $b): int => $sign * $compare($a, $b)
+			?: strnatcasecmp($a->name, $b->name)
+			?: $a->fileId <=> $b->fileId);
+	}
 
-		return [
-			'fileId' => $file->getId(),
-			'name' => $file->getName(),
-			'takenAt' => $takenAt,
-			'width' => isset($size['width']) ? (int)$size['width'] : null,
-			'height' => isset($size['height']) ? (int)$size['height'] : null,
-		];
+	private static function accepts(Node $node): bool {
+		return $node instanceof File
+			&& $node->isReadable()
+			&& str_starts_with($node->getMimeType(), 'image/')
+			&& $node->getMimeType() !== 'image/svg+xml';
+	}
+
+	/**
+	 * @param list<File> $files
+	 * @param array<int|string> $ids
+	 * @return list<File>
+	 */
+	private static function only(array $files, array $ids): array {
+		$ids = array_flip($ids);
+		return array_values(array_filter($files, static fn (File $file): bool => isset($ids[$file->getId()])));
+	}
+
+	/**
+	 * Tags that were deleted or that the user may not see match nothing.
+	 *
+	 * @param list<int> $tagIds
+	 * @return array<string>
+	 */
+	private function taggedFiles(string $userId, array $tagIds): array {
+		$user = $this->userManager->get($userId);
+		$files = [];
+		foreach ($tagIds as $tagId) {
+			try {
+				$tag = current($this->systemTags->getTagsByIds((string)$tagId));
+				if ($tag !== false && $this->systemTags->canUserSeeTag($tag, $user)) {
+					array_push($files, ...$this->systemTagMapper->getObjectIdsForTags((string)$tagId, 'files'));
+				}
+			} catch (TagNotFoundException) {
+				continue;
+			}
+		}
+		return array_unique($files);
 	}
 }

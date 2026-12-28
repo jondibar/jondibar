@@ -1,6 +1,6 @@
 {
 	"name": "fotobuch",
-	"version": "0.1.0",
+	"version": "0.2.0",
 	"private": true,
 	"license": "AGPL-3.0-or-later",
 	"type": "module",
@@ -12,7 +12,8 @@
 		"watch": "vite build --mode development --watch",
 		"build:demo": "vite build --config dev/demo/vite.config.ts",
 		"typecheck": "vue-tsc --noEmit",
-		"test": "vitest run --config vitest.config.ts"
+		"test": "vitest run --config vitest.config.ts",
+		"test:php": "docker compose exec -T -u www-data -w /var/www/html/custom_apps/fotobuch nextcloud php vendor/bin/phpunit"
 	},
 	"browserslist": [
 		"extends @nextcloud/browserslist-config"

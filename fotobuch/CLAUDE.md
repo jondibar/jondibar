@@ -100,7 +100,7 @@ Eine Tabelle `fotobuch_books`, angelegt per Migration:
 | `GET /api/books/{id}/photos` | Gefilterte, sortierte Fotoliste |
 | `POST /api/preview-list` | Gleiche Liste für ungespeicherte Einstellungen |
 
-Pro Foto liefert die Liste `fileId`, `name`, `takenAt`, `width`, `height`. Filtern und Sortieren macht der Server, die Aufteilung auf Seiten der Browser.
+Pro Foto liefert die Liste `fileId`, `name`, `takenAt`, `width`, `height`. `takenAt` ist die Ortszeit der Aufnahme ohne Zeitzone (`2026-07-31T23:30:00`) und wird nirgends umgerechnet. Filtern und Sortieren macht der Server, die Aufteilung auf Seiten der Browser.
 
 ### Fotos finden
 
@@ -204,6 +204,14 @@ Bei Unsicherheit über eine Schnittstelle in der Doku oder im Paket `nextcloud/o
 Geprüft mit `nextcloud:34-apache` (34.0.7, PHP 8.5, x86_64):
 
 - Imagick im offiziellen Image liest HEIC, die Vorschau funktioniert, sobald der Provider aktiv ist. `photos-size` war für HEIC vorhanden.
-- **`photos-original_date_time` ist bei HEIC nur das Dateidatum**, obwohl das EXIF ein Aufnahmedatum enthält: Photos liest EXIF nur aus JPEG, TIFF und WebP. In Etappe 2 mit Imagick nachlesen. Bisher nur mit einer künstlichen HEIC-Datei geprüft, echte iPhone-Fotos fehlen noch.
+- **`photos-original_date_time` ist bei HEIC nur das Dateidatum**, obwohl das EXIF ein Aufnahmedatum enthält: Photos liest EXIF nur aus JPEG, TIFF und WebP. Seit Etappe 2 liest `PhotoMetadataService` das selbst. Bisher nur mit einer künstlichen HEIC-Datei geprüft, echte iPhone-Fotos fehlen noch.
 - `files:scan --generate-metadata` stoppt beim ersten defekten Bild, siehe `README.md`.
 - `page-flip` hat mehrere Mängel, die `src/flip/pageFlipEngine.ts` umgeht. Sie stehen dort im Kopfkommentar.
+
+## Erkenntnisse aus Etappe 2
+
+- **`photos-size` ist bei HEIC im Hochformat vertauscht**, die Drehung fehlt. `PhotoMetadataService` liest HEIC deshalb immer selbst mit Imagick, ebenso Dateien ohne Metadaten. Das Ergebnis liegt als `fotobuch-image` in der Metadatentabelle von Nextcloud. Das ersetzt den Umweg über die Masse des Vorschaubilds.
+- Die Monatsgrenze ist damit unabhängig von der Zeitzone. Für Kapitel in Etappe 3 einfach die ersten 7 Zeichen von `takenAt` nehmen.
+- Bei Dateien aus `searchByMime()` ist `getInternalPath()` relativ zum durchsuchten Ordner. Den richtigen Pfad liefert der Mount Point.
+- Fehler der Schnittstelle: 400 `{error: "invalid", field}`, 404 `{error: "book"}` oder `{error: "folder"}`. `PUT` ersetzt alle Werte des Buchs.
+- Werte: `sort` ist `takenAt`, `name` oder `modified`, `density` ist `airy`, `mixed` oder `dense`.

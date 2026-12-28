@@ -7,6 +7,8 @@ declare(strict_types=1);
  * Without count: the small mixed set. With count: that many simple photos.
  */
 
+require __DIR__ . '/exif.php';
+
 /** Draws a landscape; $hour (0 to 1) sets the light, $seed the shape of the hills */
 function scene(int $width, int $height, int $seed, float $hour): GdImage {
 	mt_srand($seed);
@@ -46,20 +48,6 @@ function scene(int $width, int $height, int $seed, float $hour): GdImage {
 		imagefilledpolygon($image, $points, imagecolorallocate($image, ...$rgb));
 	}
 	return $image;
-}
-
-/** Minimal EXIF block with orientation and local capture time (no time zone, as many cameras do) */
-function exif(string $date, int $orientation): string {
-	$date .= "\0";
-	$entry = static fn (int $tag, int $type, int $count, string $value): string
-		=> pack('vvV', $tag, $type, $count) . str_pad($value, 4, "\0");
-	// IFD0 starts at 8 with 2 entries, the EXIF IFD follows at 38, its date string at 56
-	$tiff = "II*\0" . pack('V', 8)
-		. pack('v', 2) . $entry(0x0112, 3, 1, pack('v', $orientation)) . $entry(0x8769, 4, 1, pack('V', 38)) . pack('V', 0)
-		. pack('v', 1) . $entry(0x9003, 2, strlen($date), pack('V', 56)) . pack('V', 0)
-		. $date;
-	$body = "Exif\0\0" . $tiff;
-	return "\xFF\xE1" . pack('n', strlen($body) + 2) . $body;
 }
 
 function saveJpeg(GdImage $image, string $path, ?string $date = null, int $orientation = 1): void {
