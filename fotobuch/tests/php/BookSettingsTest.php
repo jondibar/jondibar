@@ -17,6 +17,7 @@ class BookSettingsTest extends TestCase {
 			'direction' => 'asc',
 			'density' => 'mixed',
 			'filters' => ['from' => null, 'to' => null, 'favorites' => false, 'tags' => [], 'orientation' => null],
+			'sample' => null,
 		], BookSettings::fromInput([])->jsonSerialize());
 	}
 
@@ -27,6 +28,7 @@ class BookSettingsTest extends TestCase {
 			'direction' => 'desc',
 			'density' => 'dense',
 			'filters' => ['from' => '2024-02-29', 'to' => '2024-02-29', 'favorites' => true, 'tags' => [3, 5], 'orientation' => 'portrait'],
+			'sample' => ['count' => 100, 'seed' => 0],
 		];
 		$stored = json_decode(json_encode(BookSettings::fromInput($input)), true);
 		$this->assertSame($input, $stored);
@@ -62,6 +64,11 @@ class BookSettingsTest extends TestCase {
 			'tags as text' => $filter('tags', ['3']),
 			'tags as object' => $filter('tags', ['a' => 3]),
 			'too many tags' => $filter('tags', range(1, 101)),
+			'sample as number' => [['sample' => 100], 'settings.sample'],
+			'sample without seed' => [['sample' => ['count' => 100]], 'settings.sample.seed'],
+			'sample of nothing' => [['sample' => ['count' => 0, 'seed' => 1]], 'settings.sample.count'],
+			'sample too large' => [['sample' => ['count' => 5001, 'seed' => 1]], 'settings.sample.count'],
+			'sample as text' => [['sample' => ['count' => '100', 'seed' => 1]], 'settings.sample.count'],
 			'unknown orientation' => $filter('orientation', 'square'),
 		];
 	}

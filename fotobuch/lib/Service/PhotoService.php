@@ -80,6 +80,9 @@ class PhotoService {
 					&& ($settings->orientation === null || $photo->orientation() === $settings->orientation);
 			},
 		));
+		if ($settings->sampleCount !== null) {
+			$photos = PhotoSampler::pick($photos, $settings->sampleCount, $settings->sampleSeed);
+		}
 		self::sort($photos, $settings);
 		return $photos;
 	}

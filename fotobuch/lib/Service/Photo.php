@@ -11,6 +11,8 @@ final class Photo implements \JsonSerializable {
 	/**
 	 * @param string $takenAt Local time where the photo was taken, YYYY-MM-DDTHH:MM:SS without time zone.
 	 *                        That is what belongs in a book: 23:30 on July 31 stays in July, wherever it is read.
+	 * @param int $size In bytes
+	 * @param bool $hasCaptureTime Whether the camera has recorded $takenAt, otherwise it is only an assumption
 	 */
 	public function __construct(
 		public readonly int $fileId,
@@ -19,6 +21,8 @@ final class Photo implements \JsonSerializable {
 		public readonly ?int $width,
 		public readonly ?int $height,
 		public readonly int $modified,
+		public readonly int $size,
+		public readonly bool $hasCaptureTime,
 	) {
 	}
 

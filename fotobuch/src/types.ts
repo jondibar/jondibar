@@ -49,6 +49,8 @@ export interface BookSettings {
 		tags: number[]
 		orientation: 'portrait' | 'landscape' | null
 	}
+	/** Only some photos, picked at random. Another seed gives another selection. */
+	sample: { count: number, seed: number } | null
 }
 
 export interface BookSummary {

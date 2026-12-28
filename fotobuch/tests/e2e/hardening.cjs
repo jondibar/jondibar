@@ -275,13 +275,67 @@ async function main(browser) {
 		await page.close()
 	}
 
+	async function sample() {
+		// Uses the 2000 photos of the test before
+		const id = await makeBook('admin', 'Zufall', `${RUN}/viele`, { density: 'airy' })
+		const page = await open('admin', `#edit/${id}`, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+		const photos = async () => (await request('admin', 'GET', `/apps/fotobuch/api/books/${id}/photos`)).map(({ fileId }) => fileId)
+		await wait(page, /^2000 Fotos/)
+		await page.getByText('Zufällige Auswahl').click()
+		await wait(page, /^100 Fotos/)
+		const number = page.getByLabel('Anzahl Fotos')
+		await number.fill('200')
+		await number.blur()
+		await wait(page, /^200 Fotos/)
+		await page.getByText('Zufällige Auswahl').scrollIntoViewIfNeeded()
+		await shot(page, 'sample-editor')
+		await number.fill('')
+		await number.blur()
+		assert.equal(await number.inputValue(), '100')
+		await number.fill('3000')
+		await number.blur()
+		await wait(page, 'So viele verschiedene Fotos gibt es hier nicht.')
+		await number.fill('150')
+		await page.getByRole('button', { name: 'Speichern' }).click()
+		await page.locator('.fb-title', { hasText: 'Zufall' }).waitFor()
+
+		const first = await photos()
+		assert.equal(new Set(first).size, 150)
+		assert.deepEqual(await photos(), first, 'the selection stays')
+		const cover = () => page.locator('.fb-page--cover img').getAttribute('src')
+		const before = await cover()
+		const shuffle = async () => {
+			await page.getByRole('button', { name: 'Aktionen für dieses Buch' }).click()
+			await page.waitForTimeout(300)
+			await shot(page, 'sample-menu')
+			await page.getByRole('menuitem', { name: 'Neu mischen' }).click()
+		}
+		await shuffle()
+		await page.waitForFunction((old) => document.querySelector('.fb-page--cover img')?.getAttribute('src') !== old, before)
+		const second = await photos()
+		assert.equal(second.length, 150)
+		assert.notDeepEqual(second, first)
+
+		// Without a connection the book stays as it is
+		await page.route('**/api/books/*', (route) => route.request().method() === 'PUT' ? route.abort() : route.continue())
+		await shuffle()
+		await wait(page, 'Das hat nicht geklappt.')
+		await shot(page, 'sample-error')
+		assert.deepEqual(await photos(), second)
+		assert.ok(await page.locator('.fb-page--cover').isVisible())
+		await page.getByRole('button', { name: 'Aktionen für dieses Buch' }).click()
+		await page.getByRole('menuitem', { name: 'Buch bearbeiten' }).click()
+		await wait(page, /^150 Fotos/)
+		await page.close()
+	}
+
 	step('prepare')
 	await request('admin', 'POST', '/ocs/v2.php/cloud/users', { userid: 'gast', password: USERS.gast }).catch(() => {})
 	await dav('MKCOL', RUN)
 	await login('admin')
 	await login('gast')
 	try {
-		for (const test of [empty, deleted, share, damaged, many]) {
+		for (const test of [empty, deleted, share, damaged, many, sample]) {
 			step(test.name)
 			await test()
 		}

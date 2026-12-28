@@ -21,6 +21,7 @@
 	</NcEmptyContent>
 	<BookView
 		v-else
+		:key="version"
 		:title="book!.title"
 		:pages="pages"
 		:picture-url="previewUrl">
@@ -31,7 +32,26 @@
 			@click="open('')">
 			<BookIcon name="back" />
 		</button>
+		<!-- One button for both, a third one has no room on a phone -->
+		<NcActions v-if="book!.settings.sample" :aria-label="t('fotobuch', 'Actions for this book')">
+			<template #icon>
+				<BookIcon name="menu" />
+			</template>
+			<NcActionButton close-after-click :disabled="shuffling" @click="shuffle">
+				<template #icon>
+					<BookIcon name="shuffle" class="menu-icon" />
+				</template>
+				{{ t('fotobuch', 'Shuffle again') }}
+			</NcActionButton>
+			<NcActionButton @click="open(`edit/${id}`)">
+				<template #icon>
+					<BookIcon name="edit" class="menu-icon" />
+				</template>
+				{{ t('fotobuch', 'Edit book') }}
+			</NcActionButton>
+		</NcActions>
 		<button
+			v-else
 			type="button"
 			:title="t('fotobuch', 'Edit book')"
 			:aria-label="t('fotobuch', 'Edit book')"
@@ -44,16 +64,20 @@
 <script setup lang="ts">
 import type { Book, BookPage } from '../types.ts'
 
+import { showError } from '@nextcloud/dialogs'
 import { translate as t } from '@nextcloud/l10n'
 import { onMounted, ref, shallowRef } from 'vue'
+import NcActionButton from '@nextcloud/vue/components/NcActionButton'
+import NcActions from '@nextcloud/vue/components/NcActions'
 import NcButton from '@nextcloud/vue/components/NcButton'
 import NcEmptyContent from '@nextcloud/vue/components/NcEmptyContent'
 import NcLoadingIcon from '@nextcloud/vue/components/NcLoadingIcon'
 import BookIcon from './BookIcon.vue'
 import BookView from './BookView.vue'
-import { errorMessage, getBook, getPhotos, previewUrl } from '../api.ts'
+import { errorMessage, getBook, getPhotos, previewUrl, updateBook } from '../api.ts'
 import { explainEmpty } from '../format.ts'
 import { paginate } from '../layout/paginate.ts'
+import { randomSeed } from '../random.ts'
 import { open } from '../route.ts'
 
 const props = defineProps<{ id: number }>()
@@ -62,6 +86,31 @@ const message = ref('')
 const hint = ref('')
 const book = shallowRef<Book>()
 const pages = shallowRef<BookPage[]>([])
+
+/** Counts up with every new selection, because the book takes its pages only once */
+const version = ref(0)
+const shuffling = ref(false)
+
+async function shuffle() {
+	const { title, folderId, coverFileId, settings } = book.value!
+	shuffling.value = true
+	try {
+		const shuffled = await updateBook(props.id, {
+			title,
+			folderId,
+			coverFileId,
+			settings: { ...settings, sample: { ...settings.sample!, seed: randomSeed() } },
+		})
+		const photos = await getPhotos(props.id)
+		book.value = shuffled
+		pages.value = paginate({ ...shuffled, photos })
+		version.value++
+	} catch (error) {
+		showError(errorMessage(error))
+	} finally {
+		shuffling.value = false
+	}
+}
 
 onMounted(async () => {
 	try {
@@ -85,5 +134,13 @@ onMounted(async () => {
 	flex-wrap: wrap;
 	justify-content: center;
 	gap: 8px;
+}
+
+/* The menu reserves a square for the icon */
+.menu-icon {
+	flex: none;
+	width: var(--default-clickable-area);
+	height: 20px;
+	margin: auto 0;
 }
 </style>

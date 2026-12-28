@@ -58,16 +58,17 @@ class PhotoMetadataService {
 			$metadata = $known[$file->getId()] ?? null;
 			$own = $this->needsOwnReading($file, $metadata) ? $this->ownReading($file, $metadata) : null;
 			$size = $own ?? ($metadata?->hasKey(self::PHOTOS_SIZE) ? $metadata->getArray(self::PHOTOS_SIZE) : []);
+			$captured = $own['takenAt'] ?? $this->fromExif($metadata);
 
 			return new Photo(
 				$file->getId(),
 				$file->getName(),
-				($own['takenAt'] ?? null)
-					?? $this->fromExif($metadata)
-					?? $this->fromTimestamp($file, $metadata, $zone),
+				$captured ?? $this->fromTimestamp($file, $metadata, $zone),
 				self::positive($size['width'] ?? null),
 				self::positive($size['height'] ?? null),
 				$file->getMTime(),
+				(int)$file->getSize(),
+				$captured !== null,
 			);
 		}, $files);
 	}

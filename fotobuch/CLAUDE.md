@@ -59,7 +59,7 @@ Ein Buch ist nur eine gespeicherte Ansicht: Ordner + Filter + Sortierung + Dicht
 - Dichte: luftig (1 Foto pro Seite), gemischt (1 bis 3), dicht (bis 4)
 - Querformat bekommt die volle Seitenbreite, zwei Hochformate stehen nebeneinander
 - Fotos nie beschneiden, sondern mit Rand einpassen
-- Gleiche Eingabe ergibt immer das gleiche Buch, kein Zufall
+- Gleiche Eingabe ergibt immer das gleiche Buch, kein Zufall (Ausnahme: «Zufällige Auswahl», siehe unten)
 
 **Nicht in Version 1:** Teilen, Videos, PDF-Export, Bildunterschriften, Fotos von Hand anordnen, Ort- und Kamerafilter, eigene Handy-App.
 
@@ -236,3 +236,14 @@ Geprüft mit `nextcloud:34-apache` (34.0.7, PHP 8.5, x86_64):
 - **Immer mit der Version des Servers testen.** `getMetadataForNode()` gibt es erst seit 34.0.6, auf 34.0.5 stürzte die App damit bei HEIC ab. `getMetadata()` geht in beiden, ist aber für Nextcloud 36 abgekündigt. Die Testumgebung steht darum fest auf 34.0.5.
 - Geprüft mit `nextcloud:34.0.5-apache`, MariaDB 10.11 und Redis, auf x86_64: Installation, Update und Abschalten mit den Befehlen aus `README.md`, dazu beide Browser-Tests gegen das Paket. PHPUnit läuft auch auf 34.0.7.
 - Nicht geprüft: ARM64, echte iPhone-Fotos, Safari, die ganze App auf einem echten Handy.
+
+## Zufällige Auswahl (Version 1.1)
+
+Vom User nach Version 1 gewünscht und so festgelegt:
+
+- Einstellung `sample`: `null` für alle Fotos oder `{count, seed}`. Bücher aus 1.0 haben den Schlüssel nicht, das zählt als `null`.
+- **Bleibt gleich**, bis der User neu mischt. Dann ändert sich nur `seed`. Ein neues Foto im Ordner ersetzt höchstens ein anderes, weil jedes Foto sein Los aus einem eigenen Hash zieht.
+- **Über die Tage verteilt:** erst ein Foto von jedem Tag, dann ein zweites und so weiter.
+- **Keine Doppelten:** Von Fotos, die höchstens 10 Sekunden aufeinander folgen, kommt nur eines ins Buch. Das gilt nur mit Aufnahmezeit im EXIF. Ohne sie wäre es das Dateidatum, und kopierte Ordner würden auf ein Bild schrumpfen. Dort fallen nur Kopien mit gleicher Dateigrösse und gleichen Massen weg.
+- Die Auswahl macht `PhotoSampler.php` nach dem Filtern und vor dem Sortieren.
+- Nach einem Update muss der Container neu starten, sonst mischt der OPcache alte und neue PHP-Dateien. Steht in `README.md`.

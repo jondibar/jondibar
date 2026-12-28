@@ -221,9 +221,10 @@ ul {
 
 /* The menu reserves a square for the icon */
 .menu-icon {
-	width: 20px;
-	height: 100%;
-	margin: auto;
+	flex: none;
+	width: var(--default-clickable-area);
+	height: 20px;
+	margin: auto 0;
 }
 
 @media (prefers-reduced-motion: reduce) {

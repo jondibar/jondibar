@@ -4,6 +4,8 @@ App für Nextcloud 34: zeigt die Fotos eines Ordners als Buch zum Durchblättern
 
 Ein Buch ist eine gespeicherte Ansicht: Ordner, Filter, Sortierung und Fotos pro Seite. Neue Fotos im Ordner erscheinen beim nächsten Öffnen von selbst. Jeder User sieht nur seine eigenen Bücher.
 
+Bei grossen Ordnern hilft die «Zufällige Auswahl»: Du gibst die Anzahl Fotos vor, zum Beispiel 100 aus 2000. Sie bleibt gleich, bis du auf «Neu mischen» tippst.
+
 ## Voraussetzungen
 
 - Nextcloud 34 mit PHP 8.2 oder neuer
@@ -64,6 +66,12 @@ Das neue Archiv entpacken und einschalten wie beim Installieren. Danach die Aktu
 
 ```bash
 docker exec -u www-data nextcloud-app-1 php occ upgrade
+```
+
+Zum Schluss den Container neu starten. Sonst arbeitet PHP noch mit alten Dateien aus dem Zwischenspeicher, und die Bücher zeigen Fehler:
+
+```bash
+docker restart nextcloud-app-1
 ```
 
 ## Abschalten

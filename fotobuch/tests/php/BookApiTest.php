@@ -165,6 +165,27 @@ class BookApiTest extends TestCase {
 		);
 	}
 
+	public function testSampleKeepsFiltersAndOrder(): void {
+		$names = $this->names(['sort' => 'name', 'filters' => ['from' => '2026-07-01'], 'sample' => ['count' => 3, 'seed' => 1]]);
+		$this->assertCount(3, $names);
+		$allowed = $this->names(['sort' => 'name', 'filters' => ['from' => '2026-07-01']]);
+		$this->assertSame($names, array_values(array_intersect($allowed, $names)));
+	}
+
+	public function testSampleShowsSeriesOnlyOnce(): void {
+		$folder = self::$folder->newFolder('Series');
+		try {
+			foreach (['00', '08', '16', '40'] as $i => $second) {
+				$folder->newFile("$i.jpg", self::jpeg("2026:01:01 10:00:$second", 30, 20));
+			}
+			$photos = $this->data(self::api(self::A)->previewList($folder->getId(), ['sample' => ['count' => 10, 'seed' => 1]]));
+			$this->assertCount(2, $photos);
+			$this->assertSame('3.jpg', $photos[1]['name']);
+		} finally {
+			$folder->delete();
+		}
+	}
+
 	// --- Values ---
 
 	public function testPhotoValues(): void {

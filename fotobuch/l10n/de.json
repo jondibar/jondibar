@@ -79,7 +79,14 @@
         "No photo in this folder matches the filters. Loosen or remove them.": "Kein Foto in diesem Ordner passt zu den Filtern. Lockere oder entferne sie.",
         "There are no photos in this folder yet. New ones appear here on their own.": "In diesem Ordner sind noch keine Fotos. Neue erscheinen hier von selbst.",
         "There are no photos directly in this folder. Subfolders are not included at the moment.": "Direkt in diesem Ordner sind keine Fotos. Unterordner sind zurzeit nicht eingeschlossen.",
-        "“{title}” is empty": "«{title}» ist leer"
+        "“{title}” is empty": "«{title}» ist leer",
+        "Selection": "Auswahl",
+        "Random selection": "Zufällige Auswahl",
+        "Number of photos": "Anzahl Fotos",
+        "Spread over the days. Of photos taken in quick succession and of copies, only one is used.": "Auf die Tage verteilt. Von kurz nacheinander aufgenommenen Fotos und von Kopien kommt nur eines ins Buch.",
+        "There are not that many different photos here.": "So viele verschiedene Fotos gibt es hier nicht.",
+        "Shuffle again": "Neu mischen",
+        "Actions for this book": "Aktionen für dieses Buch"
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

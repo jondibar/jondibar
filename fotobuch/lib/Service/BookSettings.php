@@ -15,11 +15,15 @@ final class BookSettings implements \JsonSerializable {
 	public const DENSITIES = ['airy', 'mixed', 'dense'];
 	public const ORIENTATIONS = ['portrait', 'landscape'];
 	private const MAX_TAGS = 100;
+	private const MAX_SAMPLE = 5000;
+	private const MAX_SEED = 2 ** 31 - 1;
 
 	/**
 	 * @param ?string $from First day, YYYY-MM-DD
 	 * @param ?string $to Last day (included), YYYY-MM-DD
 	 * @param list<int> $tags One of them is enough
+	 * @param ?int $sampleCount Show only this many photos, picked at random. null: all
+	 * @param int $sampleSeed Another number gives another selection
 	 */
 	private function __construct(
 		public readonly bool $recursive,
@@ -31,6 +35,8 @@ final class BookSettings implements \JsonSerializable {
 		public readonly bool $favorites,
 		public readonly array $tags,
 		public readonly ?string $orientation,
+		public readonly ?int $sampleCount,
+		public readonly int $sampleSeed,
 	) {
 	}
 
@@ -40,8 +46,9 @@ final class BookSettings implements \JsonSerializable {
 	 * @throws InvalidInputException
 	 */
 	public static function fromInput(mixed $input): self {
-		$input = self::object($input, ['recursive', 'sort', 'direction', 'density', 'filters'], 'settings');
+		$input = self::object($input, ['recursive', 'sort', 'direction', 'density', 'filters', 'sample'], 'settings');
 		$filters = self::object($input['filters'] ?? [], ['from', 'to', 'favorites', 'tags', 'orientation'], 'settings.filters');
+		$sample = isset($input['sample']) ? self::object($input['sample'], ['count', 'seed'], 'settings.sample') : null;
 
 		$settings = new self(
 			self::bool($input['recursive'] ?? true, 'settings.recursive'),
@@ -55,6 +62,8 @@ final class BookSettings implements \JsonSerializable {
 			isset($filters['orientation'])
 				? self::choice($filters['orientation'], self::ORIENTATIONS, 'settings.filters.orientation')
 				: null,
+			$sample === null ? null : self::int($sample['count'] ?? null, 1, self::MAX_SAMPLE, 'settings.sample.count'),
+			$sample === null ? 0 : self::int($sample['seed'] ?? null, 0, self::MAX_SEED, 'settings.sample.seed'),
 		);
 		if ($settings->from !== null && $settings->to !== null && $settings->from > $settings->to) {
 			throw new InvalidInputException('settings.filters.to');
@@ -76,6 +85,7 @@ final class BookSettings implements \JsonSerializable {
 				'tags' => $this->tags,
 				'orientation' => $this->orientation,
 			],
+			'sample' => $this->sampleCount === null ? null : ['count' => $this->sampleCount, 'seed' => $this->sampleSeed],
 		];
 	}
 
@@ -96,6 +106,10 @@ final class BookSettings implements \JsonSerializable {
 
 	private static function bool(mixed $value, string $field): bool {
 		return is_bool($value) ? $value : throw new InvalidInputException($field);
+	}
+
+	private static function int(mixed $value, int $min, int $max, string $field): int {
+		return is_int($value) && $value >= $min && $value <= $max ? $value : throw new InvalidInputException($field);
 	}
 
 	/**

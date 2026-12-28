@@ -87,6 +87,40 @@
 				</NcCheckboxRadioSwitch>
 			</fieldset>
 
+			<fieldset>
+				<legend>{{ t('fotobuch', 'Selection') }}</legend>
+				<NcCheckboxRadioSwitch
+					type="switch"
+					:model-value="settings.sample !== null"
+					@update:model-value="settings.sample = $event ? { count: DEFAULT_SAMPLE, seed: randomSeed() } : null">
+					{{ t('fotobuch', 'Random selection') }}
+				</NcCheckboxRadioSwitch>
+				<template v-if="settings.sample">
+					<div class="editor__grid">
+						<label>
+							{{ t('fotobuch', 'Number of photos') }}
+							<input
+								type="number"
+								inputmode="numeric"
+								min="1"
+								:max="MAX_SAMPLE"
+								:value="settings.sample.count"
+								@change="setSampleCount">
+						</label>
+					</div>
+					<p>{{ t('fotobuch', 'Spread over the days. Of photos taken in quick succession and of copies, only one is used.') }}</p>
+					<p v-if="photos && photos.length < settings.sample.count">
+						{{ t('fotobuch', 'There are not that many different photos here.') }}
+					</p>
+					<NcButton @click="settings.sample.seed = randomSeed()">
+						<template #icon>
+							<BookIcon name="shuffle" />
+						</template>
+						{{ t('fotobuch', 'Shuffle again') }}
+					</NcButton>
+				</template>
+			</fieldset>
+
 			<fieldset v-if="photos?.length">
 				<legend>{{ t('fotobuch', 'Cover') }}</legend>
 				<div class="editor__cover">
@@ -154,12 +188,17 @@ import PhotoThumb from './PhotoThumb.vue'
 import { createBook, errorMessage, getBook, getPreviewList, getSummary, updateBook } from '../api.ts'
 import { explainEmpty } from '../format.ts'
 import { paginate } from '../layout/paginate.ts'
+import { randomSeed } from '../random.ts'
 import { open } from '../route.ts'
 
 const props = defineProps<{
 	/** null for a new book */
 	id: number | null
 }>()
+
+const DEFAULT_SAMPLE = 100
+/** Same limit as on the server */
+const MAX_SAMPLE = 5000
 
 const loading = ref(props.id !== null)
 const saving = ref(false)
@@ -178,6 +217,7 @@ const settings = ref<BookSettings>({
 	direction: 'asc',
 	density: 'mixed',
 	filters: { from: null, to: null, favorites: false, tags: [], orientation: null },
+	sample: null,
 })
 
 /** undefined while loading */
@@ -276,6 +316,17 @@ function chooseCover(fileId: number) {
  */
 function dateOf(event: Event): string | null {
 	return (event.target as HTMLInputElement).value || null
+}
+
+/**
+ * @param event Change of the number field
+ */
+function setSampleCount(event: Event) {
+	const input = event.target as HTMLInputElement
+	const sample = settings.value.sample!
+	sample.count = Math.min(Math.max(Math.round(input.valueAsNumber) || DEFAULT_SAMPLE, 1), MAX_SAMPLE)
+	// Vue does not touch the field when the number stays the same
+	input.value = String(sample.count)
 }
 
 function cancel() {
