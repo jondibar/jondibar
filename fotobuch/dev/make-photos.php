@@ -50,12 +50,12 @@ function scene(int $width, int $height, int $seed, float $hour): GdImage {
 	return $image;
 }
 
-function saveJpeg(GdImage $image, string $path, ?string $date = null, int $orientation = 1): void {
+function saveJpeg(GdImage $image, string $path, ?string $date = null, int $orientation = 1, ?array $position = null): void {
 	ob_start();
 	imagejpeg($image, null, 88);
 	$jpeg = ob_get_clean();
 	if ($date !== null) {
-		$jpeg = substr($jpeg, 0, 2) . exif($date, $orientation) . substr($jpeg, 2);
+		$jpeg = substr($jpeg, 0, 2) . exif($date, $orientation, $position) . substr($jpeg, 2);
 	}
 	file_put_contents($path, $jpeg);
 }
@@ -80,10 +80,12 @@ $sub = "$directory/Unterordner";
 if (!is_dir($sub)) {
 	mkdir($sub);
 }
+// Zermatt, Rome, Florence, and five without a position
+$positions = [[46.0207, 7.7491], [41.8902, 12.4922], [43.7731, 11.2560], null];
 for ($i = 0; $i < 20; $i++) {
 	$portrait = $i % 3 === 2;
 	$image = $portrait ? scene(1600, 2133, $i + 1, $i / 20) : scene(2400, 1600, $i + 1, $i / 20);
-	saveJpeg($image, sprintf('%s/%s-%02d.jpg', $i < 16 ? $directory : $sub, $portrait ? 'hoch' : 'quer', $i + 1), sprintf('2026:07:%02d 14:30:00', $i + 1));
+	saveJpeg($image, sprintf('%s/%s-%02d.jpg', $i < 16 ? $directory : $sub, $portrait ? 'hoch' : 'quer', $i + 1), sprintf('2026:07:%02d 14:30:00', $i + 1), 1, $positions[intdiv($i, 5)]);
 }
 // Stored sideways, EXIF says: turn 90 degrees clockwise
 saveJpeg(imagerotate(scene(1600, 2133, 21, 0.3), 90, 0), "$directory/gedreht.jpg", '2026:07:21 10:00:00', 6);

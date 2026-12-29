@@ -82,6 +82,12 @@
 					v-model="settings.filters.tags"
 					multiple
 					:input-label="t('fotobuch', 'Tags (one of them is enough)')" />
+				<PlacePicker
+					v-if="folderId !== null"
+					v-model:countries="settings.filters.countries"
+					v-model:places="settings.filters.places"
+					:folder-id="folderId"
+					:recursive="settings.recursive" />
 				<NcCheckboxRadioSwitch v-model="settings.filters.favorites" type="switch">
 					{{ t('fotobuch', 'Favorites only') }}
 				</NcCheckboxRadioSwitch>
@@ -185,6 +191,7 @@ import NcSelectTags from '@nextcloud/vue/components/NcSelectTags'
 import NcTextField from '@nextcloud/vue/components/NcTextField'
 import BookIcon from './BookIcon.vue'
 import PhotoThumb from './PhotoThumb.vue'
+import PlacePicker from './PlacePicker.vue'
 import { createBook, errorMessage, getBook, getPreviewList, getSummary, updateBook } from '../api.ts'
 import { explainEmpty } from '../format.ts'
 import { paginate } from '../layout/paginate.ts'
@@ -216,7 +223,7 @@ const settings = ref<BookSettings>({
 	sort: 'takenAt',
 	direction: 'asc',
 	density: 'mixed',
-	filters: { from: null, to: null, favorites: false, tags: [], orientation: null },
+	filters: { from: null, to: null, favorites: false, tags: [], orientation: null, countries: [], places: [] },
 	sample: null,
 })
 

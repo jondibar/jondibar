@@ -22,6 +22,7 @@ class PhotoService {
 	public function __construct(
 		private IRootFolder $rootFolder,
 		private PhotoMetadataService $metadata,
+		private PlaceService $places,
 		private ITagManager $tagManager,
 		private ISystemTagManager $systemTags,
 		private ISystemTagObjectMapper $systemTagMapper,
@@ -59,9 +60,7 @@ class PhotoService {
 	 * @throws FolderNotFoundException
 	 */
 	public function find(string $userId, int $folderId, BookSettings $settings): array {
-		$folder = $this->getFolder($userId, $folderId);
-		$nodes = $settings->recursive ? $folder->searchByMime('image') : $folder->getDirectoryListing();
-		$files = array_values(array_filter($nodes, self::accepts(...)));
+		$all = $files = $this->files($userId, $folderId, $settings->recursive);
 
 		// Cheap filters first, they save reading metadata
 		if ($settings->favorites) {
@@ -71,8 +70,14 @@ class PhotoService {
 			$files = self::only($files, $this->taggedFiles($userId, $settings->tags));
 		}
 
+		if ($settings->countries !== [] || $settings->places !== []) {
+			$photos = $this->describeAt($settings, $all, $files, $userId);
+		} else {
+			$photos = $this->metadata->describe($files, $userId);
+		}
+
 		$photos = array_values(array_filter(
-			$this->metadata->describe($files, $userId),
+			$photos,
 			static function (Photo $photo) use ($settings): bool {
 				$day = substr($photo->takenAt, 0, 10);
 				return ($settings->from === null || $day >= $settings->from)
@@ -85,6 +90,51 @@ class PhotoService {
 		}
 		self::sort($photos, $settings);
 		return $photos;
+	}
+
+	/**
+	 * Where the photos of a folder were taken
+	 *
+	 * @return array{places: list<array{id: int, name: string, country: string, count: int}>, without: int}
+	 *         Most photos first, and the number of photos without a place
+	 * @throws FolderNotFoundException
+	 */
+	public function places(string $userId, int $folderId, bool $recursive): array {
+		$photos = $this->metadata->describe($this->files($userId, $folderId, $recursive), $userId);
+		$located = $this->places->locate($photos);
+		$places = [];
+		foreach ($located as $place) {
+			$places[$place->id] ??= ['id' => $place->id, 'name' => $place->name, 'country' => $place->country, 'count' => 0];
+			$places[$place->id]['count']++;
+		}
+		usort($places, static fn (array $a, array $b): int => $b['count'] <=> $a['count'] ?: strnatcasecmp($a['name'], $b['name']) ?: $a['id'] <=> $b['id']);
+		return ['places' => $places, 'without' => count($photos) - count($located)];
+	}
+
+	/**
+	 * @return list<File>
+	 * @throws FolderNotFoundException
+	 */
+	private function files(string $userId, int $folderId, bool $recursive): array {
+		$folder = $this->getFolder($userId, $folderId);
+		$nodes = $recursive ? $folder->searchByMime('image') : $folder->getDirectoryListing();
+		return array_values(array_filter($nodes, self::accepts(...)));
+	}
+
+	/**
+	 * @param list<File> $all Needed to work out the place of photos without a position
+	 * @param list<File> $files Those that the other filters have left
+	 * @return list<Photo> of $files, only from the chosen places
+	 */
+	private function describeAt(BookSettings $settings, array $all, array $files, string $userId): array {
+		$photos = $this->metadata->describe($all, $userId);
+		$located = $this->places->locate($photos);
+		$left = array_flip(array_map(static fn (File $file): int => $file->getId(), $files));
+		return array_values(array_filter($photos, static function (Photo $photo) use ($settings, $located, $left): bool {
+			$place = $located[$photo->fileId] ?? null;
+			return $place !== null && isset($left[$photo->fileId])
+				&& (in_array($place->country, $settings->countries, true) || in_array($place->id, $settings->places, true));
+		}));
 	}
 
 	/**

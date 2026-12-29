@@ -165,6 +165,52 @@ class BookApiTest extends TestCase {
 		);
 	}
 
+	public function testPlaces(): void {
+		$rome = [41.8902, 12.4922];
+		$folder = self::$folder->newFolder('Trip');
+		$put = static fn (string $name, string $content) => $folder->newFile($name, $content);
+		try {
+			$put('zermatt.jpg', self::jpeg('2026:07:19 10:00:00', 30, 20, 1, [46.0207, 7.7491]));
+			$put('rome.jpg', self::jpeg('2026:07:20 10:00:00', 30, 20, 1, $rome));
+			$put('milan.jpg', self::jpeg('2026:07:20 07:00:00', 30, 20, 1, [45.4642, 9.19]));
+			$put('rio.jpg', self::jpeg('2026:07:22 07:00:00', 30, 20, 1, [-22.9068, -43.1729]));
+			$put('rome.heic', file_get_contents(__DIR__ . '/fixtures/synthetic-gps.heic'));
+			// Without a position: closer to Milan, closer to Rome, day without any position, camera without reception
+			$put('early.jpg', self::jpeg('2026:07:20 08:00:00', 30, 20));
+			$favorite = $put('late.jpg', self::jpeg('2026:07:20 23:00:00', 30, 20));
+			$put('nowhere.jpg', self::jpeg('2026:07:21 10:00:00', 30, 20));
+			$put('zero.jpg', self::jpeg('2026:07:23 10:00:00', 30, 20, 1, [0.0, 0.0]));
+
+			$api = self::api(self::A);
+			$id = $folder->getId();
+			$list = $this->data($api->places($id));
+			$this->assertSame(2, $list['without']);
+			// Names depend on the language, the numbers of GeoNames do not
+			$ids = ['Zermatt' => 2657928, 'Rome' => 3169070, 'Milan' => 3173435, 'Rio' => 3451190];
+			$counts = array_column($list['places'], 'count', 'id');
+			ksort($counts);
+			$this->assertSame([$ids['Zermatt'] => 1, $ids['Rome'] => 3, $ids['Milan'] => 2, $ids['Rio'] => 1], $counts);
+			$this->assertSame([$ids['Rome'], 'IT'], [$list['places'][0]['id'], $list['places'][0]['country']]);
+
+			$names = fn (array $filters): array => array_column(
+				$this->data($api->previewList($id, ['sort' => 'name', 'filters' => $filters])), 'name');
+			$this->assertSame(['late.jpg', 'rome.heic', 'rome.jpg'], $names(['places' => [$ids['Rome']]]));
+			$this->assertSame(['early.jpg', 'late.jpg', 'milan.jpg', 'rome.heic', 'rome.jpg'], $names(['countries' => ['IT']]));
+			$this->assertSame(['rio.jpg', 'zermatt.jpg'], $names(['countries' => ['BR'], 'places' => [$ids['Zermatt']]]));
+			$this->assertSame([], $names(['countries' => ['DE']]));
+
+			// Another filter must not take away the photo that gives the place
+			$favorites = Server::get(ITagManager::class)->load('files', [], false, self::A);
+			$favorites->addToFavorites($favorite->getId());
+			$this->assertSame(['late.jpg'], $names(['favorites' => true, 'places' => [$ids['Rome']]]));
+
+			$this->assertError(404, 'folder', self::api(self::B)->places($id));
+			$this->assertSame(400, $api->places('x')->getStatus());
+		} finally {
+			$folder->delete();
+		}
+	}
+
 	public function testSampleKeepsFiltersAndOrder(): void {
 		$names = $this->names(['sort' => 'name', 'filters' => ['from' => '2026-07-01'], 'sample' => ['count' => 3, 'seed' => 1]]);
 		$this->assertCount(3, $names);
@@ -421,11 +467,11 @@ class BookApiTest extends TestCase {
 		}
 	}
 
-	private static function jpeg(?string $date, int $width, int $height, int $orientation = 1): string {
+	private static function jpeg(?string $date, int $width, int $height, int $orientation = 1, ?array $position = null): string {
 		ob_start();
 		imagejpeg(imagecreatetruecolor($width, $height));
 		$jpeg = ob_get_clean();
-		return $date === null ? $jpeg : substr($jpeg, 0, 2) . exif($date, $orientation) . substr($jpeg, 2);
+		return $date === null ? $jpeg : substr($jpeg, 0, 2) . exif($date, $orientation, $position) . substr($jpeg, 2);
 	}
 
 	/** What the browser would see */

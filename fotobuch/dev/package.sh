@@ -10,7 +10,7 @@ npx vue-tsc --noEmit
 npx vite build --logLevel warn
 
 mkdir -p build/fotobuch
-cp -r appinfo css img js l10n lib templates LICENSE README.md build/fotobuch/
+cp -r appinfo css img js l10n lib places templates LICENSE README.md build/fotobuch/
 find build/fotobuch -name '*.map' -delete
 # The maps are gone, so do not refer to them either
 find build/fotobuch/js -name '*.mjs' -exec sed -i '/^\/\/# sourceMappingURL=/d' {} +

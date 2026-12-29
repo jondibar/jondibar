@@ -15,6 +15,7 @@ final class BookSettings implements \JsonSerializable {
 	public const DENSITIES = ['airy', 'mixed', 'dense'];
 	public const ORIENTATIONS = ['portrait', 'landscape'];
 	private const MAX_TAGS = 100;
+	private const MAX_PLACES = 500;
 	private const MAX_SAMPLE = 5000;
 	private const MAX_SEED = 2 ** 31 - 1;
 
@@ -22,6 +23,8 @@ final class BookSettings implements \JsonSerializable {
 	 * @param ?string $from First day, YYYY-MM-DD
 	 * @param ?string $to Last day (included), YYYY-MM-DD
 	 * @param list<int> $tags One of them is enough
+	 * @param list<string> $countries Two letters each. A photo matches if its country or its place is listed.
+	 * @param list<int> $places Numbers of GeoNames
 	 * @param ?int $sampleCount Show only this many photos, picked at random. null: all
 	 * @param int $sampleSeed Another number gives another selection
 	 */
@@ -35,6 +38,8 @@ final class BookSettings implements \JsonSerializable {
 		public readonly bool $favorites,
 		public readonly array $tags,
 		public readonly ?string $orientation,
+		public readonly array $countries,
+		public readonly array $places,
 		public readonly ?int $sampleCount,
 		public readonly int $sampleSeed,
 	) {
@@ -47,7 +52,7 @@ final class BookSettings implements \JsonSerializable {
 	 */
 	public static function fromInput(mixed $input): self {
 		$input = self::object($input, ['recursive', 'sort', 'direction', 'density', 'filters', 'sample'], 'settings');
-		$filters = self::object($input['filters'] ?? [], ['from', 'to', 'favorites', 'tags', 'orientation'], 'settings.filters');
+		$filters = self::object($input['filters'] ?? [], ['from', 'to', 'favorites', 'tags', 'orientation', 'countries', 'places'], 'settings.filters');
 		$sample = isset($input['sample']) ? self::object($input['sample'], ['count', 'seed'], 'settings.sample') : null;
 
 		$settings = new self(
@@ -58,10 +63,12 @@ final class BookSettings implements \JsonSerializable {
 			self::day($filters['from'] ?? null, 'settings.filters.from'),
 			self::day($filters['to'] ?? null, 'settings.filters.to'),
 			self::bool($filters['favorites'] ?? false, 'settings.filters.favorites'),
-			self::tags($filters['tags'] ?? []),
+			self::ids($filters['tags'] ?? [], self::MAX_TAGS, 'settings.filters.tags'),
 			isset($filters['orientation'])
 				? self::choice($filters['orientation'], self::ORIENTATIONS, 'settings.filters.orientation')
 				: null,
+			self::countries($filters['countries'] ?? []),
+			self::ids($filters['places'] ?? [], self::MAX_PLACES, 'settings.filters.places'),
 			$sample === null ? null : self::int($sample['count'] ?? null, 1, self::MAX_SAMPLE, 'settings.sample.count'),
 			$sample === null ? 0 : self::int($sample['seed'] ?? null, 0, self::MAX_SEED, 'settings.sample.seed'),
 		);
@@ -84,6 +91,8 @@ final class BookSettings implements \JsonSerializable {
 				'favorites' => $this->favorites,
 				'tags' => $this->tags,
 				'orientation' => $this->orientation,
+				'countries' => $this->countries,
+				'places' => $this->places,
 			],
 			'sample' => $this->sampleCount === null ? null : ['count' => $this->sampleCount, 'seed' => $this->sampleSeed],
 		];
@@ -133,10 +142,21 @@ final class BookSettings implements \JsonSerializable {
 	/**
 	 * @return list<int>
 	 */
-	private static function tags(mixed $value): array {
-		if (!is_array($value) || !array_is_list($value) || count($value) > self::MAX_TAGS
+	private static function ids(mixed $value, int $max, string $field): array {
+		if (!is_array($value) || !array_is_list($value) || count($value) > $max
 			|| array_filter($value, static fn (mixed $id): bool => !is_int($id) || $id < 1) !== []) {
-			throw new InvalidInputException('settings.filters.tags');
+			throw new InvalidInputException($field);
+		}
+		return array_values(array_unique($value));
+	}
+
+	/**
+	 * @return list<string>
+	 */
+	private static function countries(mixed $value): array {
+		if (!is_array($value) || !array_is_list($value) || count($value) > self::MAX_PLACES
+			|| array_filter($value, static fn (mixed $code): bool => !is_string($code) || !preg_match('/^[A-Z]{2}$/D', $code)) !== []) {
+			throw new InvalidInputException('settings.filters.countries');
 		}
 		return array_values(array_unique($value));
 	}

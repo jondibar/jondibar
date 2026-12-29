@@ -92,6 +92,21 @@ class BookController extends Controller {
 		});
 	}
 
+	/** Places in a folder to choose from */
+	#[NoAdminRequired]
+	#[FrontpageRoute(verb: 'POST', url: '/api/places')]
+	public function places(mixed $folderId = null, mixed $recursive = true): JSONResponse {
+		return $this->answer(function (string $userId) use ($folderId, $recursive): array {
+			if (!is_int($folderId)) {
+				throw new InvalidInputException('folderId');
+			}
+			if (!is_bool($recursive)) {
+				throw new InvalidInputException('recursive');
+			}
+			return $this->photos->places($userId, $folderId, $recursive);
+		});
+	}
+
 	/**
 	 * @param callable(string): (array|\JsonSerializable) $action
 	 */

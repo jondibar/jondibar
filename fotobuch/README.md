@@ -6,6 +6,8 @@ Ein Buch ist eine gespeicherte Ansicht: Ordner, Filter, Sortierung und Fotos pro
 
 Bei grossen Ordnern hilft die «Zufällige Auswahl»: Du gibst die Anzahl Fotos vor, zum Beispiel 100 aus 2000. Sie bleibt gleich, bis du auf «Neu mischen» tippst.
 
+Mit «Alle Orte» im Formular filterst du nach Land und Ort. Die App liest dafür die GPS-Daten der Fotos und sucht den nächsten Ort in einer mitgelieferten Liste. Es geht nichts ins Internet. Fotos ohne GPS-Daten übernehmen den Ort des zeitlich nächsten Fotos vom selben Tag, das kann auch einmal falsch sein.
+
 ## Voraussetzungen
 
 - Nextcloud 34 mit PHP 8.2 oder neuer
@@ -88,4 +90,4 @@ docker exec -u www-data nextcloud-app-1 php occ app:disable fotobuch
 - Fehlen Aufnahmedatum oder Bildmasse, liest die App sie selbst aus der Datei. Ohne Aufnahmedatum zählt das Dateidatum.
 - Vor einem Update auf Nextcloud 35 braucht es eine angepasste Version der App.
 
-Lizenz: AGPL-3.0-or-later. Entwicklung und Tests: `dev/README.md` im Repository.
+Lizenz: AGPL-3.0-or-later. Ortsdaten: [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Entwicklung und Tests: `dev/README.md` im Repository.

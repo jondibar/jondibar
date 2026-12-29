@@ -1,4 +1,4 @@
-import type { Book, BookSettings, BookSummary, Photo } from './types.ts'
+import type { Book, BookSettings, BookSummary, Photo, PlaceList } from './types.ts'
 
 import axios, { isAxiosError } from '@nextcloud/axios'
 import { translate as t } from '@nextcloud/l10n'
@@ -12,6 +12,7 @@ export const getBooks = async () => (await axios.get<Book[]>(url('books'))).data
 export const getBook = async (id: number) => (await axios.get<Book>(url(`books/${id}`))).data
 export const getSummary = async (id: number) => (await axios.get<BookSummary>(url(`books/${id}/summary`))).data
 export const getPhotos = async (id: number) => (await axios.get<Photo[]>(url(`books/${id}/photos`))).data
+export const getPlaces = async (folderId: number, recursive: boolean) => (await axios.post<PlaceList>(url('places'), { folderId, recursive })).data
 export const createBook = async (book: BookInput) => (await axios.post<Book>(url('books'), book)).data
 export const updateBook = async (id: number, book: BookInput) => (await axios.put<Book>(url(`books/${id}`), book)).data
 export const deleteBook = async (id: number) => { await axios.delete(url(`books/${id}`)) }

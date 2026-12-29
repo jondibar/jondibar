@@ -23,6 +23,8 @@ final class Photo implements \JsonSerializable {
 		public readonly int $modified,
 		public readonly int $size,
 		public readonly bool $hasCaptureTime,
+		public readonly ?float $latitude = null,
+		public readonly ?float $longitude = null,
 	) {
 	}
 

@@ -86,7 +86,20 @@
         "Spread over the days. Of photos taken in quick succession and of copies, only one is used.": "Auf die Tage verteilt. Von kurz nacheinander aufgenommenen Fotos und von Kopien kommt nur eines ins Buch.",
         "There are not that many different photos here.": "So viele verschiedene Fotos gibt es hier nicht.",
         "Shuffle again": "Neu mischen",
-        "Actions for this book": "Aktionen für dieses Buch"
+        "Actions for this book": "Aktionen für dieses Buch",
+        "All places": "Alle Orte",
+        "Choose places": "Orte wählen",
+        "No photo in this folder says where it was taken.": "Kein Foto in diesem Ordner enthält GPS-Daten.",
+        "Search": "Suchen",
+        "Photos without a position get the place of the closest photo of the same day.": "Fotos ohne GPS-Daten übernehmen den Ort des zeitlich nächsten Fotos vom selben Tag.",
+        "Places: {source}": "Ortsdaten: {source}",
+        "Done": "Fertig",
+        "Place without photos": "Ort ohne Fotos",
+        "Others": "Andere",
+        "_%n photo has no place._::_%n photos have no place._": [
+            "%n Foto hat keinen Ort.",
+            "%n Fotos haben keinen Ort."
+        ]
     },
     "pluralForm": "nplurals=2; plural=(n != 1);"
 }

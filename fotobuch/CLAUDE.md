@@ -61,7 +61,7 @@ Ein Buch ist nur eine gespeicherte Ansicht: Ordner + Filter + Sortierung + Dicht
 - Fotos nie beschneiden, sondern mit Rand einpassen
 - Gleiche Eingabe ergibt immer das gleiche Buch, kein Zufall (Ausnahme: «Zufällige Auswahl», siehe unten)
 
-**Nicht in Version 1:** Teilen, Videos, PDF-Export, Bildunterschriften, Fotos von Hand anordnen, Ort- und Kamerafilter, eigene Handy-App.
+**Nicht in Version 1:** Teilen, Videos, PDF-Export, Bildunterschriften, Fotos von Hand anordnen, Ortsfilter (seit 1.2 dabei, siehe unten), Kamerafilter, eigene Handy-App.
 
 ## Technik
 
@@ -99,6 +99,7 @@ Eine Tabelle `fotobuch_books`, angelegt per Migration:
 | `GET`, `PUT`, `DELETE /api/books/{id}` | Lesen, ändern, löschen |
 | `GET /api/books/{id}/photos` | Gefilterte, sortierte Fotoliste |
 | `POST /api/preview-list` | Gleiche Liste für ungespeicherte Einstellungen |
+| `POST /api/places` | Orte eines Ordners mit Anzahl Fotos (seit 1.2) |
 
 Pro Foto liefert die Liste `fileId`, `name`, `takenAt`, `width`, `height`. `takenAt` ist die Ortszeit der Aufnahme ohne Zeitzone (`2026-07-31T23:30:00`) und wird nirgends umgerechnet. Filtern und Sortieren macht der Server, die Aufteilung auf Seiten der Browser.
 
@@ -247,3 +248,13 @@ Vom User nach Version 1 gewünscht und so festgelegt:
 - **Keine Doppelten:** Von Fotos, die höchstens 10 Sekunden aufeinander folgen, kommt nur eines ins Buch. Das gilt nur mit Aufnahmezeit im EXIF. Ohne sie wäre es das Dateidatum, und kopierte Ordner würden auf ein Bild schrumpfen. Dort fallen nur Kopien mit gleicher Dateigrösse und gleichen Massen weg.
 - Die Auswahl macht `PhotoSampler.php` nach dem Filtern und vor dem Sortieren.
 - Nach einem Update muss der Container neu starten, sonst mischt der OPcache alte und neue PHP-Dateien. Steht in `README.md`.
+
+## Ortsfilter (Version 1.2)
+
+Vom User gewünscht und so festgelegt:
+
+- **Auswahl:** Liste mit Ländern und Orten, die im Ordner vorkommen, mit Anzahl Fotos. Mehrere sind wählbar, eines davon genügt. Gespeichert als `filters.countries` (ISO-Codes) und `filters.places` (Nummern von GeoNames), nie als Name, weil der von der Sprache abhängt.
+- **Ohne GPS-Daten** gilt der Ort des zeitlich nächsten Fotos vom selben Tag. Gesucht wird im ganzen Ordner, damit andere Filter das Ergebnis nicht ändern. Gibt es an dem Tag keines, fällt das Foto bei aktivem Ortsfilter weg.
+- **Keine Anfrage ins Internet:** `PlaceService.php` sucht in `places/` (GeoNames, Orte ab etwa 1000 Einwohnern, CC BY 4.0). Neu erzeugen mit `dev/make-places.mjs`. Die Orte der Fotos-App nutzen wir nicht: Sie fehlen bei HEIC, haben kein Land und entstehen erst im Hintergrund.
+- Gemessen wird ab dem geschätzten Ortsrand (Radius aus der Einwohnerzahl), sonst gewinnen Vororte gegen die Stadt. Weiter als 100 km weg gibt es keinen Ort. Nahe an einer Landesgrenze kann das Land falsch sein.
+- GPS kommt aus `photos-gps`, bei HEIC und fehlenden Metadaten aus der Datei. `OWN_VERSION` erhöhen, wenn mehr gelesen wird: Dann liest die App diese Dateien einmal neu.

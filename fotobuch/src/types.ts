@@ -48,6 +48,10 @@ export interface BookSettings {
 		/** One of these tags is enough */
 		tags: number[]
 		orientation: 'portrait' | 'landscape' | null
+		/** Two letters each. A photo matches if its country or its place is listed. */
+		countries: string[]
+		/** Ids of places */
+		places: number[]
 	}
 	/** Only some photos, picked at random. Another seed gives another selection. */
 	sample: { count: number, seed: number } | null
@@ -57,4 +61,10 @@ export interface BookSummary {
 	photoCount: number
 	coverFileId: number | null
 	folderPath: string
+}
+
+export interface PlaceList {
+	places: { id: number, name: string, country: string, count: number }[]
+	/** Photos without a place */
+	without: number
 }

@@ -329,13 +329,55 @@ async function main(browser) {
 		await page.close()
 	}
 
+	async function places() {
+		const id = await makeBook('admin', 'Italien', 'Fotobuch-Test')
+		const page = await open('admin', `#edit/${id}`, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
+		const dialog = page.getByRole('dialog')
+		const box = (name) => dialog.getByRole('checkbox', { name })
+		const toggle = (text) => dialog.getByText(text).click()
+		await wait(page, /^2\d Fotos/)
+		await page.getByRole('button', { name: 'Alle Orte' }).click()
+		await dialog.getByText('Rom (5)').waitFor()
+		await page.waitForTimeout(400)
+		await shot(page, 'places')
+		await toggle('Italien')
+		assert.ok(await box('Rom (5)').isChecked())
+		assert.ok(await box('Rom (5)').isDisabled())
+		await toggle('Zermatt (5)')
+		await dialog.getByRole('button', { name: 'Fertig' }).click()
+		await wait(page, /^15 Fotos/)
+		await page.getByRole('button', { name: 'Italien, Zermatt' }).scrollIntoViewIfNeeded()
+		await shot(page, 'places-editor')
+		await page.getByRole('button', { name: 'Speichern' }).click()
+		await page.locator('.fb-title', { hasText: 'Italien' }).waitFor()
+
+		// The names of saved towns are there again, and a town that has no photos any more can be removed
+		const book = await request('admin', 'GET', `/apps/fotobuch/api/books/${id}`)
+		const { settings } = book
+		assert.deepEqual([settings.filters.countries, settings.filters.places], [['IT'], [2657928]])
+		settings.filters = { ...settings.filters, countries: [], places: [2657928, 1] }
+		await request('admin', 'PUT', `/apps/fotobuch/api/books/${id}`, book)
+		await page.goto(`${APP}#edit/${id}`)
+		await page.reload()
+		await page.getByRole('button', { name: 'Zermatt, Ort ohne Fotos' }).click()
+		await toggle('Ort ohne Fotos (0)')
+		await dialog.getByText('Ort ohne Fotos').waitFor({ state: 'detached' })
+		await dialog.getByRole('button', { name: 'Fertig' }).click()
+		await wait(page, /^5 Fotos/)
+		await page.getByRole('button', { name: 'Zermatt', exact: true }).click()
+		await dialog.getByRole('button', { name: 'Alle Orte' }).click()
+		await dialog.getByRole('button', { name: 'Fertig' }).click()
+		await wait(page, /^2\d Fotos/)
+		await page.close()
+	}
+
 	step('prepare')
 	await request('admin', 'POST', '/ocs/v2.php/cloud/users', { userid: 'gast', password: USERS.gast }).catch(() => {})
 	await dav('MKCOL', RUN)
 	await login('admin')
 	await login('gast')
 	try {
-		for (const test of [empty, deleted, share, damaged, many, sample]) {
+		for (const test of [empty, deleted, share, damaged, many, sample, places]) {
 			step(test.name)
 			await test()
 		}

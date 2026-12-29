@@ -29,10 +29,21 @@ export function formatTakenAt(takenAt: string): string {
  * @param settings Settings of the empty book
  */
 export function explainEmpty({ recursive, filters }: BookSettings): string {
-	if (filters.from || filters.to || filters.favorites || filters.tags.length > 0 || filters.orientation) {
+	if (filters.from || filters.to || filters.favorites || filters.tags.length > 0 || filters.orientation || filters.countries.length > 0 || filters.places.length > 0) {
 		return t('fotobuch', 'No photo in this folder matches the filters. Loosen or remove them.')
 	}
 	return recursive
 		? t('fotobuch', 'There are no photos in this folder yet. New ones appear here on their own.')
 		: t('fotobuch', 'There are no photos directly in this folder. Subfolders are not included at the moment.')
+}
+
+/**
+ * @param code Two letters, ISO 3166
+ */
+export function formatCountry(code: string): string {
+	try {
+		return new Intl.DisplayNames(getCanonicalLocale(), { type: 'region' }).of(code) ?? code
+	} catch {
+		return code
+	}
 }

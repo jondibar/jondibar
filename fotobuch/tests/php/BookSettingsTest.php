@@ -16,7 +16,7 @@ class BookSettingsTest extends TestCase {
 			'sort' => 'takenAt',
 			'direction' => 'asc',
 			'density' => 'mixed',
-			'filters' => ['from' => null, 'to' => null, 'favorites' => false, 'tags' => [], 'orientation' => null],
+			'filters' => ['from' => null, 'to' => null, 'favorites' => false, 'tags' => [], 'orientation' => null, 'countries' => [], 'places' => []],
 			'sample' => null,
 		], BookSettings::fromInput([])->jsonSerialize());
 	}
@@ -27,7 +27,7 @@ class BookSettingsTest extends TestCase {
 			'sort' => 'name',
 			'direction' => 'desc',
 			'density' => 'dense',
-			'filters' => ['from' => '2024-02-29', 'to' => '2024-02-29', 'favorites' => true, 'tags' => [3, 5], 'orientation' => 'portrait'],
+			'filters' => ['from' => '2024-02-29', 'to' => '2024-02-29', 'favorites' => true, 'tags' => [3, 5], 'orientation' => 'portrait', 'countries' => ['CH'], 'places' => [3169070]],
 			'sample' => ['count' => 100, 'seed' => 0],
 		];
 		$stored = json_decode(json_encode(BookSettings::fromInput($input)), true);
@@ -69,6 +69,10 @@ class BookSettingsTest extends TestCase {
 			'sample of nothing' => [['sample' => ['count' => 0, 'seed' => 1]], 'settings.sample.count'],
 			'sample too large' => [['sample' => ['count' => 5001, 'seed' => 1]], 'settings.sample.count'],
 			'sample as text' => [['sample' => ['count' => '100', 'seed' => 1]], 'settings.sample.count'],
+			'country as word' => $filter('countries', ['Italy']),
+			'country in small letters' => $filter('countries', ['it']),
+			'places as text' => $filter('places', ['3169070']),
+			'too many places' => $filter('places', range(1, 501)),
 			'unknown orientation' => $filter('orientation', 'square'),
 		];
 	}

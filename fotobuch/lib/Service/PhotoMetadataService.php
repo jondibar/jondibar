@@ -11,7 +11,7 @@ use OCP\IDateTimeZone;
 use Psr\Log\LoggerInterface;
 
 /**
- * Capture time and size of photos.
+ * Capture time, size and position of photos.
  *
  * Normally the app "Photos" has stored both. It has not for files that were never indexed,
  * and for HEIC it stores the file date and ignores rotation. In these cases the header of the
@@ -21,7 +21,10 @@ class PhotoMetadataService {
 	private const PHOTOS_EXIF = 'photos-exif';
 	private const PHOTOS_DATE = 'photos-original_date_time';
 	private const PHOTOS_SIZE = 'photos-size';
+	private const PHOTOS_GPS = 'photos-gps';
 	private const OWN = 'fotobuch-image';
+	/** Count up when more is read from the files, then all are read again once */
+	private const OWN_VERSION = 2;
 	/** Naming the format keeps ImageMagick from guessing it, disguised files could reach unsafe decoders */
 	private const DECODERS = [
 		'image/avif' => 'AVIF',
@@ -58,6 +61,8 @@ class PhotoMetadataService {
 			$metadata = $known[$file->getId()] ?? null;
 			$own = $this->needsOwnReading($file, $metadata) ? $this->ownReading($file, $metadata) : null;
 			$size = $own ?? ($metadata?->hasKey(self::PHOTOS_SIZE) ? $metadata->getArray(self::PHOTOS_SIZE) : []);
+			$gps = isset($own['latitude']) || !$metadata?->hasKey(self::PHOTOS_GPS) ? $own : $metadata->getArray(self::PHOTOS_GPS);
+			[$latitude, $longitude] = self::position($gps['latitude'] ?? null, $gps['longitude'] ?? null);
 			$captured = $own['takenAt'] ?? $this->fromExif($metadata);
 
 			return new Photo(
@@ -69,6 +74,8 @@ class PhotoMetadataService {
 				$file->getMTime(),
 				(int)$file->getSize(),
 				$captured !== null,
+				$latitude,
+				$longitude,
 			);
 		}, $files);
 	}
@@ -81,11 +88,11 @@ class PhotoMetadataService {
 	}
 
 	/**
-	 * @return array{takenAt: ?string, width: ?int, height: ?int}
+	 * @return array{takenAt: ?string, width: ?int, height: ?int, latitude: ?float, longitude: ?float}
 	 */
 	private function ownReading(File $file, ?IFilesMetadata $metadata): array {
 		// The ETag alone stays the same when a file changes twice within a second
-		$version = implode('-', [$file->getEtag(), $file->getMTime(), $file->getSize()]);
+		$version = implode('-', [self::OWN_VERSION, $file->getEtag(), $file->getMTime(), $file->getSize()]);
 		$stored = $metadata?->hasKey(self::OWN) ? $metadata->getArray(self::OWN) : [];
 		if (($stored['version'] ?? null) === $version) {
 			return $stored;
@@ -104,10 +111,10 @@ class PhotoMetadataService {
 	}
 
 	/**
-	 * @return array{takenAt: ?string, width: ?int, height: ?int}
+	 * @return array{takenAt: ?string, width: ?int, height: ?int, latitude: ?float, longitude: ?float}
 	 */
 	private function readHeader(File $file): array {
-		$nothing = ['takenAt' => null, 'width' => null, 'height' => null];
+		$nothing = ['takenAt' => null, 'width' => null, 'height' => null, 'latitude' => null, 'longitude' => null];
 		$decoder = self::DECODERS[$file->getMimeType()] ?? null;
 		if ($decoder === null || !extension_loaded('imagick')) {
 			return $nothing;
@@ -127,9 +134,15 @@ class PhotoMetadataService {
 			if ($image->getImageOrientation() >= \Imagick::ORIENTATION_LEFTTOP) {
 				[$width, $height] = [$height, $width];
 			}
-			$date = $image->getImageProperties('exif:DateTimeOriginal')['exif:DateTimeOriginal'] ?? null;
+			$exif = $image->getImageProperties('exif:*');
 			$image->clear();
-			return ['takenAt' => self::parseExifDate($date), 'width' => $width, 'height' => $height];
+			return [
+				'takenAt' => self::parseExifDate($exif['exif:DateTimeOriginal'] ?? null),
+				'width' => $width,
+				'height' => $height,
+				'latitude' => self::parseDegrees($exif['exif:GPSLatitude'] ?? null, $exif['exif:GPSLatitudeRef'] ?? null),
+				'longitude' => self::parseDegrees($exif['exif:GPSLongitude'] ?? null, $exif['exif:GPSLongitudeRef'] ?? null),
+			];
 		} catch (\Exception $e) {
 			$this->logger->debug('No image header in file ' . $file->getId(), ['exception' => $e]);
 			return $nothing;
@@ -163,6 +176,37 @@ class PhotoMetadataService {
 			return null;
 		}
 		return "$p[1]-$p[2]-$p[3]T$p[4]:$p[5]:$p[6]";
+	}
+
+	/**
+	 * @param mixed $value Degrees, minutes and seconds as fractions: "46/1, 57/1, 1234/100"
+	 * @param mixed $direction N, S, E or W
+	 */
+	private static function parseDegrees(mixed $value, mixed $direction): ?float {
+		if (!is_string($value) || !is_string($direction) || !preg_match('/^[NSEW]/', $direction)) {
+			return null;
+		}
+		$degrees = 0.0;
+		foreach (explode(',', $value) as $i => $part) {
+			$fraction = array_map(floatval(...), explode('/', $part));
+			$divisor = $fraction[1] ?? 1.0;
+			if ($divisor === 0.0 || $i > 2) {
+				return null;
+			}
+			$degrees += $fraction[0] / $divisor / 60 ** $i;
+		}
+		return in_array($direction[0], ['S', 'W'], true) ? -$degrees : $degrees;
+	}
+
+	/**
+	 * @return array{?float, ?float}
+	 */
+	private static function position(mixed $latitude, mixed $longitude): array {
+		$valid = is_numeric($latitude) && is_numeric($longitude)
+			&& abs($latitude) <= 90 && abs($longitude) <= 180
+			// Written by cameras that have not found their position yet
+			&& ((float)$latitude !== 0.0 || (float)$longitude !== 0.0);
+		return $valid ? [(float)$latitude, (float)$longitude] : [null, null];
 	}
 
 	private static function positive(mixed $value): ?int {
